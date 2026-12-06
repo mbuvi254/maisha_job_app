@@ -19,6 +19,8 @@ def get_all_employers():
         verified=bool(row.get('verified', 0))
     ).to_dict() for row in rows]
 
+    for employer,row in zip(employers,rows):
+        employer['kyc_status']=row.get('kyc_status','not_submitted')
     return employers
 
 
@@ -37,7 +39,7 @@ def get_employer_by_id(employer_id):
         verified=bool(row.get('verified', 0))
     )
 
-    return employer.to_dict()
+    return {**employer.to_dict(),'kyc_status':row.get('kyc_status','not_submitted')}
 
 
 def create_employer(data):
@@ -87,7 +89,7 @@ def get_employer_by_email(email):
         verified=bool(row.get('verified', 0))
     )
 
-    return employer.to_dict()
+    return {**employer.to_dict(),'kyc_status':row.get('kyc_status','not_submitted')}
 
 
 def set_employer_verified_status(employer_id, verified=True):

@@ -1,6 +1,6 @@
 {% extends 'employer/employer_base.html' %}
 {% set form_title = page_title or 'Add Job' %}
-{% set submit_text = submit_label or 'Create Job' %}
+{% set submit_text = submit_label or 'Save draft' %}
 {% block page_title %}{{ form_title }}{% endblock %}
 {% block content %}
 <link href="https://cdn.jsdelivr.net/npm/summernote@0.9.0/dist/summernote-lite.min.css" rel="stylesheet">
@@ -12,7 +12,7 @@
                 {% if job %}
                     Update the details of this job posting.
                 {% else %}
-                    Create a new job listing for your organization.
+                    Create an opportunity for your business, agency, or household.
                 {% endif %}
             </p>
         </div>
@@ -26,10 +26,10 @@
             <div class="alert alert-danger">{{ error }}</div>
         {% endif %}
 
-        <form method="POST" action="{{ form_action or url_for('employer_bp.add_job') }}" class="row g-4">
+        <form method="POST" action="{{ form_action or url_for('employer_bp.add_job') }}" class="row g-4"><input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
             <div class="col-12">
                 <label for="title" class="form-label">Job Title</label>
-                <input type="text" id="title" name="title" class="form-control form-control-lg" value="{{ form_data.get('title') if form_data else (job.title if job else '') }}" placeholder="e.g. Senior Backend Developer" required>
+                <input type="text" id="title" name="title" class="form-control form-control-lg" value="{{ form_data.get('title') if form_data else (job.title if job else '') }}" placeholder="e.g. Housekeeper, Casual Worker, or Software Engineer" required>
             </div>
 
             <div class="col-12">
@@ -67,7 +67,7 @@
                         </option>
                     {% endfor %}
                 </select>
-                <div class="form-text">Industry is the parent tag in the hierarchy.</div>
+                <div class="form-text">Choose the field of work, including household services or casual work.</div>
             </div>
 
             <div class="col-md-6">
@@ -86,20 +86,21 @@
                         {% endif %}
                     {% endfor %}
                 </select>
-                <div class="form-text">This is the job's leaf tag and drives filtering.</div>
+                <div class="form-text">Choose the occupation that best describes the work.</div>
             </div>
 
+            {% include 'employer/_job_terms.html' %}
             <div class="col-md-6">
                 <label for="skills" class="form-label">Skills</label>
-                <input type="text" id="skills" name="skills" class="form-control" value="{{ form_data.get('skills') if form_data else (job.skills if job else '') }}" placeholder="Python, SQL, React">
+                <input type="text" id="skills" name="skills" class="form-control" value="{{ form_data.get('skills') if form_data else (job.skills if job else '') }}" placeholder="e.g. Cleaning, Cooking, Childcare, Python">
                 <div class="form-text">Separate skills with commas.</div>
             </div>
 
             <div class="col-md-6">
                 <label for="experience_level" class="form-label">Experience Level</label>
                 {% set current_experience_level = form_data.get('experience_level') if form_data else (job.experience_level if job else '') %}
-                <select id="experience_level" name="experience_level" class="form-select" required>
-                    <option value="">Select experience level</option>
+                <select id="experience_level" name="experience_level" class="form-select">
+                    <option value="">No specific experience tier</option>
                     {% set experience_levels = [
                         ('Internship', 'Internship'),
                         ('Entry Level', 'Entry Level'),
@@ -116,7 +117,7 @@
                         <option value="{{ value }}" {% if current_experience_level == value %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
-                <div class="form-text">Choose a standard experience tier to keep job data consistent.</div>
+                <div class="form-text">Optional. Use the requirements section to describe practical experience.</div>
             </div>
 
             <div class="col-md-6">
@@ -156,7 +157,7 @@
                     <div class="form-text">AI interviews include three coding challenges with examples, edge cases, and written code review.</div>
                 </div>
             </div>
-            <div class="col-12">
+            <div class="col-12"><p class="small text-muted">New jobs are saved privately as drafts. Request posting when ready, choose 1–4 months, and pay the invoice. Verified payment, KYC, and job approval are required for publication.</p>
                 <button type="submit" class="btn btn-primary btn-lg">
                     <i class="bi bi-save me-1"></i> {{ submit_text }}
                 </button>

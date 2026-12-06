@@ -86,14 +86,14 @@ def install_activity(app):
     @app.before_request
     def start_request():
         g.request_started = time.monotonic()
-        if any(session.get(role + '_id') for role in ('candidate', 'employer', 'admin')):
+        if session.get('user_id'):
             session.permanent = True
 
     @app.after_request
     def record_request(response):
         if not app.testing and not request.path.startswith(('/static/', '/admin')):
             try:
-                role = next((role for role in ('admin', 'candidate', 'employer') if session.get(role + '_id')), 'guest')
+                role = session.get('active_role','guest') if session.get('user_id') else 'guest'
                 # Route patterns omit user IDs; never store query strings, bodies, IPs or codes.
                 with connect() as conn:
                     conn.execute('INSERT INTO requests(path,method,status,duration_ms,role) VALUES (?,?,?,?,?)',

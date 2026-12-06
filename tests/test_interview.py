@@ -1,3 +1,4 @@
+from auth_support import enable_rbac
 import json
 import unittest
 from unittest.mock import patch
@@ -29,6 +30,9 @@ PLAN = [dict(question=q, type='coding' if i in (3, 8, 12) else 'question',
 
 
 class PlanTests(unittest.TestCase):
+    def setUp(self):
+        enable_rbac(self)
+
     def test_every_requirement_and_skill_allocated_and_technical_slots(self):
         job = dict(title='Engineer', description='\n'.join(f'Responsibility {i}' for i in range(24)),
                    skills=', '.join(f'Skill {i}' for i in range(12)), requirements='Accessible interfaces',
@@ -80,7 +84,7 @@ class PlanTests(unittest.TestCase):
         app.config.update(TESTING=True, SECRET_KEY="test")
         client = app.test_client()
         with client.session_transaction() as session:
-            session["candidate_id"] = "candidate"
+            session["candidate_id"] = "candidate"; session['user_id']="candidate"
         stored = dict(id="interview", status="in_progress", question_plan=None)
         from app.services import interview_service
         def save_plan(ident, plan):
@@ -110,6 +114,7 @@ class PlanTests(unittest.TestCase):
 
 class InterviewFlowTests(unittest.TestCase):
     def setUp(self):
+        enable_rbac(self)
         app.config.update(TESTING=True, SECRET_KEY='test')
         self.client = app.test_client()
         with self.client.session_transaction() as session:

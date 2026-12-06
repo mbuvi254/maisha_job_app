@@ -9,8 +9,11 @@
         <select id="category_id" name="category_id" class="form-select"><option value="">All categories</option>{% for group in grouped_categories %}{% if not selected_industry_id or selected_industry_id == group.industry.id %}<optgroup label="{{ group.industry.name }}">{% for category in group.categories %}<option value="{{ category.id }}" {% if selected_category_id == category.id %}selected{% endif %}>{{ category.name }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select>
         <label for="experience_level" class="filter-label">Experience</label>
         <select id="experience_level" name="experience_level" class="form-select"><option value="">All experience levels</option>{% for level in experience_levels %}<option value="{{ level }}" {% if selected_experience_level == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select>
+        {% for field,label,options in [('employment_type','Employment type',job_employment_types),('work_mode','Work location',job_work_modes),('accommodation','Accommodation',job_accommodation)] %}
+        <label class="filter-label" for="{{ field }}">{{ label }}</label><select class="form-select" id="{{ field }}" name="{{ field }}"><option value="">All {{ label|lower }} options</option>{% for value,text in options.items() %}<option value="{{ value }}" {% if request.args.get(field) == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+        {% endfor %}
         <button class="btn btn-primary w-100 mt-4" type="submit">Find jobs <i class="bi bi-arrow-right ms-1"></i></button>
-        {% if search_query or selected_industry_id or selected_category_id or selected_experience_level %}<a href="{{ url_for('jobs_bp.browse_jobs') }}" class="d-block text-center small mt-3">Clear all filters</a>{% endif %}
+        {% if search_query or selected_industry_id or selected_category_id or selected_experience_level or request.args.get('employment_type') or request.args.get('work_mode') or request.args.get('accommodation') %}<a href="{{ url_for('jobs_bp.browse_jobs') }}" class="d-block text-center small mt-3">Clear all filters</a>{% endif %}
         <div class="filter-note"><i class="bi bi-grid"></i><span>{{ industries|length }} industries to explore</span></div>
     </div>
 </form>

@@ -59,3 +59,26 @@ def service_worker():
 def register_error_handlers(app):
     for code in ERROR_PAGES:
         app.register_error_handler(code, error_response)
+
+
+@system_bp.post('/api/voice/speech')
+def online_speech():
+    from flask import Response
+    from app.services.voice_service import ONLINE_VOICES, synthesize_speech
+
+    if request.content_length and request.content_length > 16000:
+        return jsonify(error='Speech request is too large.'), 413
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error='Send a JSON speech request.'), 400
+    text, voice = data.get('text'), data.get('voice')
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        return jsonify(error='Text must contain 1 to 2000 characters.'), 400
+    if not isinstance(voice, str) or voice not in ONLINE_VOICES:
+        return jsonify(error='Choose Chilemba or Asilia.'), 400
+    try:
+        audio = synthesize_speech(text.strip(), voice)
+    except Exception:
+        current_app.logger.warning('Online speech service unavailable', exc_info=True)
+        return jsonify(error='Online voice unavailable. Try again or choose a browser voice.'), 503
+    return Response(audio, mimetype='audio/mpeg', headers={'Cache-Control': 'no-store'})

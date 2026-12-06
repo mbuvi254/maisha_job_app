@@ -255,3 +255,215 @@ The database stores CV metadata/text separately from the original file. If deplo
 Installed/standalone app windows show Back, Forward, Refresh, and Home controls across candidate, employer and admin pages. The bar is hidden in regular browser tabs. History availability follows the Navigation API where supported, with browser-history fallback on older devices. Branded HTTP recovery pages are available at `/errors/400`, `/errors/401`, `/errors/403`, `/errors/404`, `/errors/405`, `/errors/410`, `/errors/413`, `/errors/429`, `/errors/500`, `/errors/502`, `/errors/503`, and `/errors/504`, each returning the corresponding status. JSON requests keep JSON errors and HTTP metadata such as Allow.
 
 The service worker is served from `/service-worker.js` with root scope. Its public `/offline` fallback and navigation assets are precached. Network failures on GET page navigation show the fallback; actual server error responses remain visible. Private pages and API responses are not cached, and failed uploads or submissions are not queued. After deployment, open the installed app online once so the updated worker and offline page can install, then reopen it. Run `node tests/test_pwa.js` for navigation/cache behavior checks.
+
+## Unified accounts and workspaces
+
+All accounts now live in `users`. `user_roles` assigns candidate, hiring, staff,
+and administrator roles; `role_permissions` supplies the server-enforced access
+for those roles. `roles` and `permissions` describe the available assignments.
+The `candidates` and `employers` names are read-only reporting views, not account
+storage. Domain records use the canonical user ID.
+
+Sign in at `/login` with an email address, then verify the emailed code. No role
+is accepted from the login form. The default workspace priority is administrator,
+staff, hiring, then candidate. Accounts with multiple authorized roles can switch
+workspaces from the sidebar. Permissions and account status are reloaded from the
+database on every authenticated request, so revocations apply immediately.
+
+### Migrating an existing database
+
+1. Stop **all** app workers and scheduled writers. MySQL/MariaDB schema changes
+   commit implicitly; do not run this migration against an actively written database.
+2. Take and verify a full database backup and back up private uploaded files.
+3. Run the read-only preflight:
+
+   ```bash
+   .venv/bin/python -m flask --app app users migrate
+   ```
+
+4. Review the counts, then apply:
+
+   ```bash
+   .venv/bin/python -m flask --app app users migrate --apply
+   ```
+
+5. Provision the first administrator explicitly if one was not bootstrapped:
+
+   ```bash
+   .venv/bin/python -m flask --app app users grant admin@example.com admin --create
+   ```
+
+   Replace the example address with the authorized administrator's email.
+   Existing `ADMIN_EMAILS` and `STAFF_EMAILS` configuration values are used **only
+   during migration** to bootstrap roles. They do not grant runtime access.
+
+6. Restart the app and sign in again. Old sessions and outstanding codes cannot
+   authenticate the new identities. Assign staff through **Users & access** or
+   the `users grant` command.
+
+The migration normalizes email addresses and combines matching candidate/hiring
+accounts. It remaps jobs, applications, saved jobs, and interviews. Original rows
+are retained in `legacy_*_pre_rbac` backup tables. Historical domain references
+with no remaining account are preserved under disabled archival identities;
+those accounts cannot sign in. Conflicting saved CVs and duplicate bookmarks
+require resolution before migration. The migration is restartable and records
+completion in `schema_migrations`.
+
+If migration fails, keep the app stopped. Do not manually drop the backup tables.
+Fix the reported conflict and rerun, or restore the full pre-migration database
+backup. Keep uploaded documents alongside database backups.
+
+### Staff review and hiring verification
+
+Staff have employer-KYC and job-approval queues. Email verification establishes
+email ownership; it does **not** approve employer KYC. Households/individuals,
+businesses, agencies, and nonprofit employers can submit private verification
+evidence. Authorized reviewers download that evidence through protected routes.
+
+Every new or edited job starts pending. A public listing requires both approved
+employer KYC and an approved job. Review decisions record the reviewer, reason,
+submission revision, and time. Rejections require a reason, stale reviews are
+rejected, and reviewers cannot approve their own KYC or jobs. Replacing a KYC
+submission returns it to review and hides that employer's jobs until reapproved.
+Existing jobs also require review after migration; they are not grandfathered in.
+
+Set `KYC_STORAGE_DIRECTORY` to private persistent storage outside the release
+folder. Default storage is `instance/employer_kyc`. Files are not publicly served.
+The current implementation performs file-size and file-signature checks, not
+malware scanning or automated document-authenticity checks.
+
+### Job types and terms
+
+Occupation categories and employment terms are separate. Domestic/household
+services and casual/general work are included alongside existing industries.
+Posters can choose full-time, part-time, casual/day work, temporary, fixed-term,
+permanent, contract, freelance, seasonal, one-off, internship, apprenticeship, or
+volunteer work. Work location, live-in/live-out arrangements, pay currency, pay
+range, pay period, and schedule/duration are recorded separately.
+
+Examples: a live-in nanny paid monthly; a casual cleaner paid daily; a gardener
+paid per task; a remote developer on contract. CVs and AI interviews remain
+optional per job, so domestic/casual applications do not need an office-style
+resume. Public search supports employment type, work location, and accommodation.
+
+## Production-readiness audit
+
+The dashboard, unified identity, permission, review, and job-term work is a
+foundation, not a declaration that this application is ready for public launch.
+The following gaps remain after this change:
+
+| Priority | Missing feature or function | What a complete implementation should do |
+| --- | --- | --- |
+| Launch blocker | Production deployment and secrets | Disable Flask debug mode; run a managed WSGI service behind HTTPS; validate required secrets/configuration; use least-privilege database and storage credentials. |
+| Launch blocker | Migration operations and recovery | Test against a production-sized copy, take verified backups, document rollback, and rehearse restoring both database and private uploads. Runtime schema initialization should move to versioned deployment migrations. |
+| Launch blocker | Central abuse protection | Add shared rate limits for OTP requests/verification, signup, applications, uploads, search, and review actions; monitor enumeration and abuse without logging codes or documents. |
+| Launch blocker | Hiring/scam reporting | Let candidates report suspicious jobs or employers; give staff takedown, suspension, appeal, and escalation tools with an audit trail. |
+| Launch blocker | Document security and retention | Add malware scanning, secure object storage, expiring authorized download links, retention/deletion policies, access logs, and a KYC authenticity-review process. File signatures alone are insufficient. |
+| Launch blocker | Privacy and account lifecycle | Add consent notices, terms acceptance, account deletion/export, verified email-change flow, data minimization, and rules for retaining application/KYC evidence. |
+| Launch blocker | Authorization regression coverage | Expand ownership, cross-role, upload, CSRF, and permission-revocation tests across every endpoint; run database concurrency and browser-flow tests in CI. |
+| High | Staff operations | Add reviewer assignment, escalation, suspension/reverification, duplicate/fraud detection, review SLAs, and employer/candidate appeals. The current queues cover manual KYC and job decisions. |
+| High | Household/casual worker safety | Separate public area from private household address; add safe contact/messaging, scam alerts, employer/worker blocking, and clear duties, hours, rest days, accommodation, and agreed terms. |
+| High | Skills-first applications | Add a short profile with practical skills, availability, languages, service area, references, and optional consent-based checks, plus assisted/low-literacy application flows. |
+| High | Hiring workflow | Add configurable stages, shortlisting, interview scheduling, offers/rejections, notes, candidate communications, and auditable team memberships rather than shared employer accounts. |
+| High | Search and location | Add indexed/full-text search, normalized locations/service radius, salary and pay-period filters, availability/shift filters, deduplication, and relevance sorting. Current keyword search filters loaded rows in Python. |
+| High | Job lifecycle | Add drafts, preview, unpublish/close/reopen, vacancy counts, expiry reminders, job renewal, and structured reasons for closure. Edits currently return postings to review. |
+| High | Reliable notifications | Queue OTP/application/review notifications, retry delivery, deduplicate sends, handle bounces, and provide in-app notification history/preferences. |
+| High | Background processing | Move AI evaluation, matching, resume parsing, speech generation, and email delivery into bounded jobs with retries, timeouts, quotas, and status tracking. |
+| High | Monitoring and incident response | Add structured logs, error tracking, health/readiness checks, alerts, query/queue monitoring, and incident procedures. Local SQLite request analytics are not a full monitoring stack. |
+| High | Accessibility and inclusion | Complete keyboard/screen-reader testing, contrast checks, localization, plain-language content, low-bandwidth support, optional voice guidance, and mobile field testing with domestic/casual applicants. |
+| Later | Marketplace operations | Add organization/team accounts, trusted agencies, moderation-quality reports, saved searches/job alerts, employer analytics, integrations, and billing only if the business model requires them. |
+
+Local wage, employment, recruitment, privacy, and safeguarding requirements need
+a separately defined, jurisdiction-specific policy and review process. They are
+not implemented by the employment-type selectors or manual KYC queue.
+
+### Validation commands
+
+```bash
+.venv/bin/python -m unittest discover -s tests -q
+node tests/test_speech_reader.js
+node tests/test_interview_feedback.js
+# Creates and drops isolated test databases; requires corresponding DB privileges:
+RBAC_TEST_MYSQL=1 .venv/bin/python -m unittest discover -s tests -p 'test_rbac_database.py' -v
+```
+
+
+## Paid posting workflow and pricing catalog
+
+New jobs are private drafts. Employers can edit them before choosing **Request
+posting**. The current monthly posting flow supports 1–4 calendar months, creates
+an immutable KES invoice, and uses the 12-character invoice number as the M-Pesa
+Paybill account reference. Repeated posting requests reuse an open invoice.
+
+The approved category pricing proposal is stored separately in `job_advert_rates`
+(19 categories, Standard/Featured prices, and 7–60-day base durations). Administrators
+can maintain it under **Pricing catalog** (`/admin/pricing`). Subscription plans,
+subscription/credit ledger records, invoice line items, and add-on catalogs have
+separate tables. Subscription and add-on products are unavailable for purchase
+until fulfillment and recurring billing are implemented. This catalog does not
+charge job seekers for registration, browsing, or standard applications.
+
+Category base durations and the earlier 1–4-month duration choice are distinct
+pricing policies. No multiplier or longer-period prices are inferred. Until the
+launch duration policy is settled, monthly posting requires explicit
+`JOB_POST_PRICE_1` through `JOB_POST_PRICE_4` whole-KES configuration. Missing prices
+disable that option instead of making up an amount. Free catalog rates are
+preserved as zero; they are not converted into minimum M-Pesa charges. The proposed
+first-standard-ad-free promotion and subscription redemption are not enabled yet.
+
+M-Pesa configuration: `MPESA_ENVIRONMENT`, `MPESA_PAYBILL`, consumer key/secret,
+passkey, public HTTPS `MPESA_CALLBACK_BASE`, and a random callback token of at least
+32 characters. Configure the Daraja STK callback and register the tokenized C2B
+confirmation URL for the business Paybill. Localhost cannot receive provider
+callbacks. Keep callback URLs out of access logs and restrict callback ingress
+at the deployment edge. Do not put payment credentials or callback tokens in
+browser code or the repository.
+
+STK callbacks are matched to stored checkout IDs, expected phone and amount, then
+queried server-to-server before settling. Manual Paybill payments are recorded
+through the protected C2B confirmation URL and matched to the invoice account,
+Paybill, and exact amount. **Confirm payment** checks the recorded payment; a user
+click cannot mark an unpaid invoice paid. Duplicate receipts cannot pay another
+invoice. Unknown invoices, mismatched amounts, duplicate extra payments and
+provider delivery failures require operator reconciliation; no money is silently
+credited to a different invoice. An STK request with an uncertain network outcome
+may still have reached the phone, so users should check before retrying.
+
+A paid invoice waits for approved KYC and staff job approval. Publication starts
+its paid clock only when all requirements pass. Calendar-month arithmetic clamps
+month-end dates correctly. Public listing queries and direct application/detail
+URLs enforce `live_from <= now < live_until`; no scheduler is needed to hide
+expired adverts. The employer's job list displays expired posting status and
+allows a new posting request. Application deadlines can stop applications earlier.
+
+Existing jobs receive a private `draft` posting state on schema upgrade; earlier
+moderation approval alone does not grant a paid listing. Existing applications and
+interview records are retained. This change does not execute live payment requests
+or automatically charge any account.
+
+
+### Adjustable advert durations and extension pricing
+
+The launch category durations are minimum included days. Administrators can edit
+the base price, minimum days, maximum days (default 120), daily extension rate,
+and discount percentages at `/admin/pricing`. The approved daily Standard rates
+are seeded once; later administrator edits are preserved. Paid categories require
+at least KES 5 per extra day. Free Standard categories keep free extra days.
+
+The authoritative server quote is base price + extra days × daily rate, less the
+extension-only discount. Discount brackets are 7–13, 14–29 and 30+ extra days,
+defaulting to 10%, 20%, and 30%. Only the final total is rounded half-up to whole
+KES; intermediate savings remain exact. A Casual advert for 14 total days is
+50 + 7 × 5 − 3.50 = KES 82. The selected terms and complete calculation are saved
+on the invoice; catalog edits do not reprice that invoice.
+
+Active category-priced jobs can request an extension: no base fee, the original
+pricing category, and discounts based on the added days. Verified payment adds
+time to the current expiry rather than resetting the original start. Employers
+can close listings early, keeping applications. Closing cancels unpaid posting
+invoices; late payments to cancelled invoices need operator reconciliation.
+
+Expiry reminders three days before expiry and Maisha Wallet payments are not
+implemented. Neither recurring subscriptions nor Featured promotion fulfillment
+are enabled. Standard applications remain free. The earlier monthly posting
+method is retained only for existing records/tests; the employer form uses days.

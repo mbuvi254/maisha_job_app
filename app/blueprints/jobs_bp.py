@@ -100,6 +100,13 @@ def _send_application_and_interview_emails(candidate, job, job_id):
     )
 
 
+def _job_is_public(job):
+    from app.services.posting_service import utcnow
+    return (job.get('moderation_status') == 'approved' and job.get('employer_kyc_status') == 'approved'
+            and job.get('posting_status') == 'live' and job.get('live_from') and job.get('live_until')
+            and job['live_from'] <= utcnow() < job['live_until'])
+
+
 def _job_is_expired(job):
     deadline = job.get("deadline")
     if not deadline:
@@ -143,12 +150,14 @@ def _save_resume_upload(upload, candidate_id, job_id):
 def index():
     selected_industry_id = request.args.get('industry_id', '').strip() or None
     selected_category_id = request.args.get('category_id', '').strip() or None
+    term_filters = {key:request.args.get(key,'').strip() or None for key in ('employment_type','work_mode','accommodation')}
     selected_experience_level = request.args.get('experience_level', '').strip() or None
     jobs = get_all_jobs(
         industry_id=selected_industry_id,
         category_id=selected_category_id,
         experience_level=selected_experience_level,
         hide_expired=True,
+        **{key:value for key,value in term_filters.items() if value},
     )
     search_query = request.args.get('q', '').strip()[:200]
     if search_query:
@@ -164,7 +173,7 @@ def index():
     browsing = request.endpoint == 'jobs_bp.browse_jobs'
     def pagination_url(number):
         return url_for('jobs_bp.browse_jobs', q=search_query, industry_id=selected_industry_id,
-                       category_id=selected_category_id, experience_level=selected_experience_level, page=number)
+                       category_id=selected_category_id, experience_level=selected_experience_level, page=number, **term_filters)
     return render_template(
         'jobs/browse_jobs.html' if browsing else 'jobs/jobs.html',
         total_jobs=total_jobs, total_pages=total_pages, page=page, pagination_url=pagination_url,
@@ -180,6 +189,7 @@ def index():
         selected_category=selected_category,
         selected_industry=selected_industry,
         experience_levels=EXPERIENCE_LEVEL_OPTIONS,
+        selected_terms=term_filters,
     )
 
 
@@ -189,6 +199,8 @@ def job_detail(job_id):
     job = get_job_by_id(job_id)
     if isinstance(job, tuple):
         return render_template('jobs/job_detail.html', error=job[0].get('error', 'Job not found'))
+    if not _job_is_public(job):
+        abort(404)
     if _job_is_expired(job):
         return render_template('jobs/job_detail.html', error='This job posting has expired')
 
@@ -219,6 +231,8 @@ def toggle_saved_job(job_id):
     if isinstance(job, tuple):
         return render_template('jobs/job_detail.html', error=job[0].get('error', 'Job not found'))
 
+    if not _job_is_public(job):
+        abort(404)
     candidate_id = session.get('candidate_id')
     if not candidate_id:
         flash("Please log in to save jobs", "warning")
@@ -253,6 +267,8 @@ def job_apply(job_id):
     job = get_job_by_id(job_id)
     if isinstance(job, tuple):
         return render_template('jobs/job_apply.html', error=job[0].get('error', 'Job not found'))
+    if not _job_is_public(job):
+        abort(404)
     if _job_is_expired(job):
         return render_template('jobs/job_apply.html', error='This job posting has expired')
 
@@ -346,6 +362,8 @@ def job_easy_apply(job_id):
     job = get_job_by_id(job_id)
     if isinstance(job, tuple):
         return render_template('jobs/job_easy_apply.html', error=job[0].get('error', 'Job not found'))
+    if not _job_is_public(job):
+        abort(404)
     if _job_is_expired(job):
         return render_template('jobs/job_easy_apply.html', error='This job posting has expired')
 
@@ -739,7 +757,8 @@ def application_resume(application_id):
     if not application or not application.get('resume_path'):
         abort(404)
     candidate_access = str(session.get('candidate_id') or '') == str(application.get('user_id'))
-    admin_access = bool(session.get('admin_id')) and session.get('admin_email') in current_app.config['ADMIN_EMAILS']
+    from app.services.rbac_service import can
+    admin_access = can('platform.resumes.read')
     job = get_job_by_id(application['job_id'])
     employer_access = not isinstance(job, tuple) and bool(session.get('employer_id')) and str(session['employer_id']) == str(job.get('employer_id'))
     if not (candidate_access or admin_access or employer_access):

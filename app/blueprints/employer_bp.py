@@ -45,7 +45,8 @@ def protect_employer_api():
     if endpoint not in api_endpoints:
         return None
     from flask import current_app
-    is_admin = bool(session.get('admin_id')) and session.get('admin_email') in current_app.config['ADMIN_EMAILS']
+    from app.services.rbac_service import can
+    is_admin = can('users.manage')
     if is_admin:
         if request.method in {'PUT', 'DELETE', 'POST'}:
             from app.blueprints.auth_bp import check_csrf
@@ -76,7 +77,8 @@ def _lookup_employer(email):
 
 
 def _employer_is_logged_in():
-    return bool(session.get('employer_id')) and not session.get('pending_verification')
+    from app.services.rbac_service import can
+    return (can('hiring.workspace') and bool(session.get('employer_id'))) or ('taxonomy' in (request.endpoint or '') and can('taxonomy.manage'))
 
 
 def _employer_is_pending_verification():
@@ -371,6 +373,8 @@ def add_job():
         "deadline": parsed_deadline,
     }
 
+    from app.services.job_terms_service import TERM_FIELDS
+    job_data.update({field:request.form.get(field,'') for field in TERM_FIELDS})
     result = create_job(job_data)
     if isinstance(result, tuple):
         form_context = _job_form_context(selected_category.get('industry_id'))
@@ -382,7 +386,7 @@ def add_job():
             **form_context
         )
 
-    flash("Job created successfully", "success")
+    flash("Job saved as a draft. When ready, request posting and choose a live period.", "success")
     return redirect(url_for('employer_bp.employer_dashboard'))
 
 
@@ -627,6 +631,8 @@ def edit_job(job_id):
         "deadline": parsed_deadline,
     }
 
+    from app.services.job_terms_service import TERM_FIELDS
+    job_data.update({field:request.form.get(field,'') for field in TERM_FIELDS})
     result = update_job(job_id, job_data)
     if isinstance(result, tuple):
         form_context = _job_form_context(selected_category.get('industry_id'), job=job)
@@ -642,7 +648,7 @@ def edit_job(job_id):
             **form_context
         )
 
-    flash("Job updated successfully", "success")
+    flash("Job changes saved. Drafts remain private; requested jobs return to review.", "success")
     return redirect(url_for('employer_bp.view_job', job_id=job_id))
 
 
@@ -819,6 +825,8 @@ def edit_employer_profile():
     if not updated_data['firstName'] or not updated_data['email']:
         return render_template('employer/employer_profile_edit.html', employer=employer, error="First name and email are required")
 
+    if updated_data['email'] != employer['email']:
+        return render_template('employer/employer_profile_edit.html',employer=employer,error='Your account email cannot be changed from this form.'),400
     result = update_employer(employer_id, updated_data)
     if isinstance(result, tuple):
         return render_template('employer/employer_profile_edit.html', employer=employer, error=result[0].get('error', 'Failed to update profile'))
@@ -830,17 +838,8 @@ def edit_employer_profile():
 
 @employer_bp.route('/logout', methods=['GET'])
 def employer_logout():
-    session.pop('employer_challenge', None)
-    session.pop('employer_id', None)
-    session.pop('employer_email', None)
-    session.pop('verify_email', None)
-    session.pop('register_data', None)
-    session.pop('login_attempt', None)
-    session.pop('auth_flow', None)
-    session.pop('pending_verification', None)
-
-    flash("You have been logged out", "success")
-    return redirect(url_for('employer_bp.login_employer'))
+    session.clear()
+    return redirect(url_for('auth_bp.login_page'))
 
 
 @employer_bp.post('/jobs/<string:job_id>/applications/<string:application_id>/analyze-resume')

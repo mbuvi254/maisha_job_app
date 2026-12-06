@@ -1,65 +1,29 @@
-import uuid
-
+"""Candidate profile adapter over the unified users table."""
 from app.database.database import Database
+from app.repository.user_repository import UserRepository
 
 
 class CandidateRepository:
-
     def get_connection(self):
         return Database().get_connection()
 
     def fetch_by_email(self, email):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT * FROM candidates WHERE email=%s", (email,))
-        row = cursor.fetchone()
-
-        cursor.close()
-        conn.close()
-        return row
+        user = UserRepository().find_by_email(email)
+        return user if user and 'candidate' in user['roles'] else None
 
     def fetch_by_id(self, candidate_id):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("SELECT * FROM candidates WHERE id=%s", (candidate_id,))
-        row = cursor.fetchone()
-
-        cursor.close()
-        conn.close()
-        return row
+        user = UserRepository().find_by_id(candidate_id)
+        return user if user and 'candidate' in user['roles'] else None
 
     def insert(self, data):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-        candidate_id = str(uuid.uuid4())
-
-        cursor.execute(
-            """
-            INSERT INTO candidates (id, first_name, last_name, email, phone)
-            VALUES (%s, %s, %s, %s, %s)
-            """,
-            (
-                candidate_id,
-                data.get("first_name"),
-                data.get("last_name"),
-                data.get("email"),
-                data.get("phone"),
-            )
-        )
-        conn.commit()
-
-        cursor.close()
-        conn.close()
-        return candidate_id
+        return UserRepository().register_profile(data, 'candidate')
 
     def update_cv(self, candidate_id, data):
         conn = self.get_connection()
         try:
             with conn.cursor() as cursor:
-                cursor.execute("""UPDATE candidates SET cv_filename=%s, cv_name=%s,
-                    cv_text=%s, cv_uploaded_at=NOW() WHERE id=%s""",
+                cursor.execute('''UPDATE users u JOIN user_roles r ON r.user_id=u.id AND r.role_id='candidate'
+                    SET u.cv_filename=%s,u.cv_name=%s,u.cv_text=%s,u.cv_uploaded_at=NOW() WHERE u.id=%s''',
                     (data['cv_filename'], data['cv_name'], data['cv_text'], candidate_id))
             conn.commit()
         finally:

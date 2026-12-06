@@ -18,6 +18,8 @@ app.config.update(
     MAIL_DEFAULT_SENDER=os.getenv("MAIL_DEFAULT_SENDER") or os.getenv("MAIL_USERNAME"),
     MAIL_TIMEOUT=15,
     ADMIN_EMAILS=[email.strip().lower() for email in os.getenv("ADMIN_EMAILS", "").split(",") if email.strip()],
+    STAFF_EMAILS=[email.strip().lower() for email in os.getenv('STAFF_EMAILS','').split(',') if email.strip()],
+    KYC_STORAGE_DIRECTORY=os.getenv('KYC_STORAGE_DIRECTORY'),
     CV_STORAGE_DIRECTORY=os.getenv("CV_STORAGE_DIRECTORY"),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
@@ -34,3 +36,20 @@ install_activity(app)
 from app.services.job_content_service import render_job_html, editor_job_html
 app.add_template_filter(render_job_html, 'job_html')
 app.add_template_filter(editor_job_html, 'job_editor_html')
+
+from app.services.rbac_service import install_rbac
+install_rbac(app)
+
+@app.context_processor
+def job_terms_context():
+    from app.services.job_terms_service import EMPLOYMENT_TYPES, WORK_MODES, PAY_PERIODS, ACCOMMODATION
+    return dict(job_employment_types=EMPLOYMENT_TYPES,job_work_modes=WORK_MODES,
+                job_pay_periods=PAY_PERIODS,job_accommodation=ACCOMMODATION)
+
+from app.user_commands import users_cli
+app.cli.add_command(users_cli)
+
+# Posting prices are whole KES amounts, quoted once per invoice.
+for _key in ('MPESA_ENVIRONMENT','MPESA_PAYBILL','MPESA_CONSUMER_KEY','MPESA_CONSUMER_SECRET','MPESA_PASSKEY','MPESA_CALLBACK_BASE','MPESA_CALLBACK_TOKEN','JOB_POST_PRICE_1','JOB_POST_PRICE_2','JOB_POST_PRICE_3','JOB_POST_PRICE_4'):
+    app.config[_key]=os.getenv(_key,'')
+if not app.config['MPESA_ENVIRONMENT']:app.config['MPESA_ENVIRONMENT']='sandbox'

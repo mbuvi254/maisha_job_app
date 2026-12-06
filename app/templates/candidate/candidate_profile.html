@@ -1,72 +1,72 @@
-{% extends 'jobs/job_base.html' %}
-{% block page_title %}My applications · Maisha Jobs{% endblock %}
+{% extends 'candidate/candidate_base.html' %}
+{% from 'shared/dashboard_components.html' import metric, section_title, empty_state, status %}
+{% block page_title %}My workspace · Maisha Jobs{% endblock %}
 {% block content %}
-<div class="container dashboard-page">
-    <div class="dashboard-heading"><div><span class="eyebrow">YOUR CAREER WORKSPACE</span><h1>Hello, {{ candidate.first_name }}.</h1><p>Your applications, next steps, and interview feedback in one place.</p></div><a class="btn btn-primary" href="{{ url_for('jobs_bp.browse_jobs') }}">Find your next role <i class="bi bi-arrow-up-right ms-2"></i></a></div>
-    {% set completed = applications|selectattr('status', 'equalto', 'interview_completed')|list %}
-    <div class="stat-grid mb-4">
-        <div class="stat-tile"><span>Applications sent</span><strong>{{ applications|length }}</strong><small>Your opportunities in progress</small></div>
-        <div class="stat-tile"><span>Interviews completed</span><strong>{{ completed|length }}</strong><small>Review your answers and feedback</small></div>
-        <div class="stat-tile"><span>Saved opportunities</span><strong>{{ saved_jobs|length }}</strong><small>Ready when you are</small></div>
-    </div>
-    <nav class="workspace-tabs" aria-label="Candidate workspace sections">
-        <a href="#pending-interviews">Pending interviews <span>{{ pending_interviews|default([])|length }}</span></a>
-        <a href="#my-applications">Applied jobs</a>
-        <a href="#job-matches">Job matches</a>
-        <a href="#my-cv">My CV</a>
-    </nav>
-    <div class="candidate-layout">
-        <main>
-            <section id="pending-interviews" class="mb-4">
-                <div class="section-heading"><h2>Pending interviews</h2><span class="count-pill">{{ pending_interviews|default([])|length }}</span></div>
-                {% for application in pending_interviews|default([]) %}
-                <article class="pending-interview">
-                    <div><span class="eyebrow">{{ 'IN PROGRESS' if application.interview else 'READY TO START' }}</span><h3 class="h6 mt-2 mb-1">{{ application.job.title }}</h3><p class="small text-muted mb-0">{{ application.interview.response_count if application.interview else 0 }} of 15 questions answered</p></div>
-                    <a class="btn btn-sm btn-primary" href="{{ url_for('jobs_bp.job_interview', job_id=application.job_id, start=1) }}">{{ 'Continue interview' if application.interview else 'Start interview' }} <i class="bi bi-arrow-right ms-1"></i></a>
-                </article>
-                {% else %}<div class="workspace-panel text-muted small">You have no pending interviews. Interviews for applied roles will appear here when available.</div>{% endfor %}
-            </section>
-            <div class="section-heading" id="my-applications"><h2>My applications</h2><span class="count-pill">{{ applications|length }}</span></div>
+{% set pending = pending_interviews|default([]) %}
+{% set counts = namespace(completed=0) %}
+{% for application in applications %}{% if (application.interview and application.interview.status == 'completed') or application.status == 'interview_completed' %}{% set counts.completed = counts.completed + 1 %}{% endif %}{% endfor %}
+<header class="ds-page-header" id="overview">
+    <div><span class="ds-kicker">MAKE YOUR NEXT MOVE</span><h1>Welcome back, {{ candidate.first_name }}<span class="ds-greeting-dot">.</span></h1><p>A little progress today. A new possibility tomorrow.</p></div>
+    <div class="ds-header-actions"><a class="btn btn-outline-secondary" href="#my-cv"><i class="bi bi-file-earmark-person" aria-hidden="true"></i>My resume</a><a class="btn btn-primary" href="{{ url_for('jobs_bp.browse_jobs') }}">Explore jobs<i class="bi bi-arrow-up-right ms-2" aria-hidden="true"></i></a></div>
+</header>
+<div class="ds-metrics">
+    {{ metric('Applications sent', applications|length, 'Every opportunity you’ve pursued', 'bi-send', 'featured') }}
+    {{ metric('Pending interviews', pending|length, 'Your next steps, ready to go', 'bi-chat-square-text') }}
+    {{ metric('Interviews completed', counts.completed, 'Experience to build on', 'bi-check2-circle') }}
+    {{ metric('Saved opportunities', saved_jobs|length, 'Good roles worth coming back to', 'bi-bookmark') }}
+</div>
+<div class="ds-columns">
+    <div class="ds-stack">
+        <section class="ds-spotlight" aria-labelledby="next-move-heading">
+            <div><span class="ds-kicker">YOUR NEXT MOVE</span>
+                {% if pending %}{% set next_interview = pending[0] %}
+                <h2 id="next-move-heading">One step closer to<br>your next opportunity.</h2><p>Your interview for {{ next_interview.job.title }} is {{ 'in progress' if next_interview.interview else 'ready to start' }}. Pick it up when you’re ready.</p><a class="btn" href="{{ url_for('jobs_bp.job_interview', job_id=next_interview.job_id, start=1) }}">{{ 'Continue interview' if next_interview.interview else 'Start interview' }}<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a><small>{{ next_interview.interview.response_count if next_interview.interview else 0 }} of 15 questions answered</small>
+                {% elif not candidate.cv_text %}
+                <h2 id="next-move-heading">Good opportunities<br>start with your story.</h2><p>Add your resume to discover roles that share your skills and experience. Upload once, use it across applications.</p><a class="btn" href="#my-cv">Add your resume<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a>
+                {% else %}
+                <h2 id="next-move-heading">Your experience.<br>A world of possibilities.</h2><p>Your resume is ready. Explore your matches or discover something new on the job board.</p><a class="btn" href="{{ url_for('candidate_bp.resume_matches') }}">Discover your matches<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a>
+                {% endif %}
+            </div><div class="ds-orbit" aria-hidden="true"><i class="bi bi-arrow-up-right"></i></div>
+        </section>
+        <section class="ds-panel" id="pending-interviews">
+            {{ section_title('Pending interviews', 'Keep your applications moving, one conversation at a time.') }}
+            <div class="ds-interview-list">
+            {% for application in pending %}
+                <article class="pending-interview"><div class="ds-interview-copy"><span class="ds-mini-icon"><i class="bi bi-chat-square-text" aria-hidden="true"></i></span><div><h3>{{ application.job.title }}</h3><p>{{ application.interview.response_count if application.interview else 0 }} of 15 questions answered · {{ 'In progress' if application.interview else 'Ready to start' }}</p></div></div><a class="btn btn-outline-primary btn-sm" href="{{ url_for('jobs_bp.job_interview', job_id=application.job_id, start=1) }}">{{ 'Continue interview' if application.interview else 'Start interview' }}<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></a></article>
+            {% else %}<div class="ds-inline-empty"><i class="bi bi-check2-circle me-2" aria-hidden="true"></i>You’re all caught up. Interviews for new applications will appear here.</div>{% endfor %}
+            </div>
+        </section>
+        <section class="ds-panel" id="my-applications" data-filter-scope>
+            {{ section_title('My applications', 'Your opportunities and their progress, all in one place.') }}
+            {% if applications %}<div class="ds-filterbar"><div class="ds-search"><i class="bi bi-search" aria-hidden="true"></i><input class="form-control" type="search" data-filter-search aria-label="Search your applications" placeholder="Search your applications…"></div><select class="form-select" data-filter-status aria-label="Filter applications by status"><option value="">All statuses</option>{% for group in applications|groupby('status') %}<option value="{{ group.grouper }}">{{ group.grouper|replace('_', ' ')|title }}</option>{% endfor %}</select></div><p class="ds-filter-count" data-filter-count role="status" aria-live="polite">{{ applications|length }} applications</p>{% endif %}
             {% for application in applications %}
-            {% set interview = application.interview %}
-            {% set count = interview.response_count|int if interview else 0 %}
-            <article class="application-card">
-                <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap"><div><span class="eyebrow">{{ application.job.category_name if application.job else 'APPLICATION' }}</span><h3 class="mt-2"><a href="{{ url_for('jobs_bp.job_detail', job_id=application.job_id) }}">{{ application.job.title if application.job else 'Role no longer available' }}</a></h3><p class="text-muted small">{{ application.job.location or 'Location not specified' if application.job else '' }}</p></div><span class="status-badge">{{ application.status|replace('_', ' ')|title }}</span></div>
-                <div class="application-timeline"><span class="is-done"><i class="bi bi-check-circle-fill"></i>Applied</span><span class="{{ 'is-done' if interview else '' }}"><i class="bi bi-{{ 'check-circle-fill' if interview else 'circle' }}"></i>{{ 'Interview complete' if interview and interview.status == 'completed' else ('Interview in progress' if interview else ('Interview pending' if application.job and application.job.ai_enabled else 'Employer review')) }}</span><span><i class="bi bi-circle"></i>Awaiting employer update</span></div>
-                {% if interview %}<div class="d-flex justify-content-between small mb-2"><span>Interview progress</span><strong>{{ count }} / 15 answered</strong></div><progress class="interview-progress" value="{{ count }}" max="15" aria-label="Interview questions answered">{{ count }} of 15</progress>{% endif %}
-                <div class="application-card-footer"><span>Applied {{ application.created_at.strftime('%d %b %Y') if application.created_at and application.created_at.strftime is defined else application.created_at }}</span><div class="d-flex gap-2 flex-wrap">{% if application.job and application.job.ai_enabled and (not interview or interview.status != 'completed') %}<a class="btn btn-sm btn-primary" href="{{ url_for('jobs_bp.job_interview', job_id=application.job_id, start=1) }}">{{ 'Continue interview' if interview else 'Start interview' }}</a>{% endif %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('candidate_bp.application_detail', application_id=application.id) }}">View progress &amp; feedback</a></div></div>
-            </article>
-            {% else %}<div class="empty-panel"><i class="bi bi-send"></i><h3>Your next chapter starts here</h3><p>You haven’t applied for a role yet. Explore opportunities that match your skills.</p><a class="btn btn-primary" href="{{ url_for('jobs_bp.browse_jobs') }}">Browse jobs</a></div>{% endfor %}
-            <section id="job-matches" class="mt-4">
-                <div class="section-heading"><h2>Jobs matched to your CV</h2><span class="count-pill">{{ matched_jobs|default([])|length }}</span></div>
-                {% if candidate.cv_text %}<p class="text-muted small">Suggested open roles based on skills and text in your CV. Overlap scores help you explore; they are not a hiring prediction. Roles you already applied to are excluded.</p>{% endif %}
-                {% for match in matched_jobs|default([]) %}
-                <article class="application-card">
-                    <div class="d-flex justify-content-between gap-3"><h3><a href="{{ url_for('jobs_bp.job_detail', job_id=match.job.id) }}">{{ match.job.title }}</a></h3><span class="status-badge">{{ match.match_score }}% text overlap</span></div>
-                    <p class="text-muted small">{{ match.job.location or 'Location not specified' }} · {{ match.job.experience_level or 'All experience levels' }}</p>
-                    <div class="detail-skills mb-3">{% for skill in match.matched_skills %}<span class="skill-chip">{{ skill }}</span>{% endfor %}</div>
-                    {% if not match.matched_skills %}<p class="small text-muted">Shared terms: {{ match.matched_terms|join(', ') }}</p>{% endif %}
-                    <a class="btn btn-sm btn-outline-primary" href="{{ url_for('jobs_bp.job_easy_apply', job_id=match.job.id) }}">View &amp; apply <i class="bi bi-arrow-up-right ms-1"></i></a>
+                {% set interview = application.interview %}{% set count = interview.response_count|int if interview else 0 %}
+                <article class="ds-application" data-filter-item data-status="{{ application.status }}">
+                    <div class="ds-application-top"><span class="ds-mini-icon" aria-hidden="true">{{ application.job.title[:1]|upper if application.job else 'M' }}</span><div class="ds-application-copy"><h3><a href="{{ url_for('jobs_bp.job_detail', job_id=application.job_id) }}">{{ application.job.title if application.job else 'Role no longer available' }}</a></h3><p>{{ (application.job.location or 'Location not specified') if application.job else 'Job details unavailable' }}{% if application.job and application.job.category_name %} · {{ application.job.category_name }}{% endif %}</p></div>{{ status(application.status) }}</div>
+                    {% if interview %}<div class="ds-application-progress"><progress class="ds-progress" value="{{ count }}" max="15" aria-label="Interview questions answered">{{ count }} of 15</progress><span>{{ count }} / 15 answered</span></div>{% else %}<p class="mt-3"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Application received · {{ 'Interview ready to start' if application.job and application.job.ai_enabled else 'Awaiting employer review' }}</p>{% endif %}
+                    <div class="ds-application-footer"><span>Applied {{ application.created_at.strftime('%d %b %Y') if application.created_at and application.created_at.strftime is defined else (application.created_at or 'recently') }}</span><div>{% if application.job and application.job.ai_enabled and (not interview or interview.status != 'completed') %}<a class="btn btn-primary btn-sm" href="{{ url_for('jobs_bp.job_interview', job_id=application.job_id, start=1) }}">{{ 'Continue interview' if interview else 'Start interview' }}</a>{% endif %}<a class="btn btn-outline-primary btn-sm" href="{{ url_for('candidate_bp.application_detail', application_id=application.id) }}">View progress &amp; feedback<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div></div>
                 </article>
-                {% else %}<div class="empty-panel"><i class="bi bi-file-earmark-person"></i><h3>{{ 'No matching open roles yet' if candidate.cv_text else 'Find roles that fit your experience' }}</h3><p>{{ 'We will compare your CV with available roles whenever you open this page. You can also browse all jobs.' if candidate.cv_text else 'Upload a resume or CV to see open jobs that share your skills and experience.' }}</p><a class="btn btn-outline-primary" href="{{ '#my-cv' if not candidate.cv_text else url_for('jobs_bp.browse_jobs') }}">{{ 'Upload your CV' if not candidate.cv_text else 'Browse all jobs' }}</a></div>{% endfor %}
-            </section>
-        </main>
-        <aside>
-            <section class="workspace-panel mb-4" id="my-cv">
-                <span class="eyebrow">YOUR RESUME / CV</span><h2 class="h5 mt-3">Put your experience to work</h2>
-                <p class="text-muted small">Upload once to discover matching jobs and reuse your CV in applications.</p>
-                {% if candidate.cv_filename %}{% if cv_file_available %}<div class="saved-cv"><i class="bi bi-file-earmark-check"></i><a href="{{ url_for('candidate_bp.download_cv') }}" target="_blank" rel="noopener">{{ candidate.cv_name }}</a></div>{% else %}<div class="alert alert-warning small">Your saved CV file is unavailable. Upload it again to view it and reuse it in applications.</div>{% endif %}{% endif %}
-                <form method="POST" action="{{ url_for('candidate_bp.upload_cv') }}" enctype="multipart/form-data" class="mt-3">
-                    <input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
-                    <label for="profile-cv" class="form-label">{{ 'Replace your CV' if candidate.cv_filename else 'Resume / CV file' }}</label>
-                    <input id="profile-cv" class="form-control" type="file" name="cv" accept=".pdf,.docx" required aria-describedby="cv-help">
-                    <p class="form-text" id="cv-help">PDF or DOCX · up to 5 MB. Use a document with selectable text.</p>
-                    <button class="btn btn-primary w-100" type="submit">{{ 'Update CV & refresh matches' if candidate.cv_filename else 'Upload CV & find matches' }}</button>
-                </form>
-            </section>
-            <section class="workspace-panel mb-4"><span class="eyebrow">YOUR PROFILE</span><h2 class="h5 mt-3">{{ candidate.first_name }} {{ candidate.last_name or '' }}</h2><p class="text-muted small mb-1">{{ candidate.email }}</p><p class="text-muted small">{{ candidate.phone or 'No phone number provided' }}</p><a class="small" href="{{ url_for('candidate_bp.candidate_logout') }}">Sign out</a></section>
-            <section class="workspace-panel"><h2 class="h5 mb-3">Saved jobs</h2>{% for job in saved_jobs %}<a class="saved-role" href="{{ url_for('jobs_bp.job_detail', job_id=job.id) }}"><strong>{{ job.title }}</strong><span>{{ job.experience_level or 'View opportunity' }} <i class="bi bi-arrow-up-right"></i></span></a>{% else %}<p class="text-muted small mb-0">Save a job while browsing to find it here later.</p>{% endfor %}</section>
-        </aside>
+            {% else %}{{ empty_state('bi-send', 'Your next chapter starts here', 'Explore opportunities that match your skills. Your applications will appear here as you apply.', url_for('jobs_bp.browse_jobs'), 'Browse jobs') }}{% endfor %}
+            <div data-filter-empty hidden>{{ empty_state('bi-search', 'No matching applications', 'Try a different keyword or choose another status.') }}</div>
+        </section>
+        <section class="ds-panel" id="job-matches">
+            {{ section_title('Picked for your experience', 'Open roles with skills and terms from your resume.', url_for('candidate_bp.resume_matches'), 'All matches') }}
+            <div class="ds-match-grid">
+            {% for match in matched_jobs|default([]) %}<article class="ds-match-card"><div class="ds-match-card-top"><span class="ds-mini-icon" aria-hidden="true">{{ match.job.title[:1]|upper }}</span><span class="ds-overlap">{{ match.match_score }}% text overlap</span></div><h3><a href="{{ url_for('jobs_bp.job_detail', job_id=match.job.id) }}">{{ match.job.title }}</a></h3><p>{{ match.job.location or 'Location not specified' }} · {{ match.job.experience_level or 'All experience levels' }}</p><div class="ds-skill-list">{% for skill in match.matched_skills or match.matched_terms %}<span class="ds-skill">{{ skill }}</span>{% endfor %}</div><a class="ds-text-link" href="{{ url_for('jobs_bp.job_easy_apply', job_id=match.job.id) }}">View &amp; apply<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></article>{% endfor %}
+            </div>
+            {% if not matched_jobs|default([]) %}{{ empty_state('bi-stars', 'No matching open roles yet' if candidate.cv_text else 'Let your experience lead the way', 'New roles will appear as employers post opportunities.' if candidate.cv_text else 'Upload a resume to discover jobs that share your skills and experience.', url_for('jobs_bp.browse_jobs') if candidate.cv_text else '#my-cv', 'Browse jobs' if candidate.cv_text else 'Upload your CV') }}{% else %}<p class="ds-note">Overlap scores measure shared skills and terms. They are a way to explore, not a hiring prediction. Roles you’ve already applied to are excluded.</p>{% endif %}
+        </section>
     </div>
+    <aside class="ds-stack ds-rail">
+        <section class="ds-panel" id="my-cv">
+            <div class="ds-person"><span class="ws-avatar">{{ candidate.first_name[:1]|upper }}</span><div><h2>{{ candidate.first_name }} {{ candidate.last_name or '' }}</h2><p>{{ candidate.email }}</p></div></div>
+            <span class="ds-kicker mb-3">YOUR PROFILE, READY FOR MORE</span>
+            <ul class="ds-checklist"><li class="is-done"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Account created</li><li class="{{ 'is-done' if candidate.phone else '' }}"><i class="bi {{ 'bi-check-circle-fill' if candidate.phone else 'bi-circle' }}" aria-hidden="true"></i>{{ candidate.phone or 'No phone number provided' }}</li><li class="{{ 'is-done' if cv_file_available else '' }}"><i class="bi {{ 'bi-check-circle-fill' if cv_file_available else 'bi-circle' }}" aria-hidden="true"></i>{{ 'Resume uploaded' if cv_file_available else 'Add your resume' }}</li></ul>
+            {% if candidate.cv_filename %}{% if cv_file_available %}<div class="ds-cv-file"><i class="bi bi-file-earmark-check" aria-hidden="true"></i><a href="{{ url_for('candidate_bp.download_cv') }}" target="_blank" rel="noopener">{{ candidate.cv_name or 'View saved resume' }}</a><i class="bi bi-arrow-up-right ms-auto" aria-hidden="true"></i></div>{% else %}<div class="alert alert-warning small mt-3">Your saved CV file is unavailable. Upload it again to view it and reuse it in applications.</div>{% endif %}{% endif %}
+            <form class="ds-upload" method="post" action="{{ url_for('candidate_bp.upload_cv') }}" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i><label class="form-label d-block mt-2" for="profile-cv">{{ 'Replace your CV' if candidate.cv_filename else 'Upload your resume' }}</label><p id="cv-help">Upload once. Discover matches and reuse it in applications.<br>PDF or DOCX · up to 5 MB · selectable text</p><input class="form-control" id="profile-cv" type="file" name="cv" accept=".pdf,.docx" required aria-describedby="cv-help"><button class="btn btn-primary w-100 mt-3" type="submit">{{ 'Update CV & refresh matches' if candidate.cv_filename else 'Upload CV & find matches' }}<i class="bi bi-arrow-right" aria-hidden="true"></i></button></form>
+        </section>
+        <section class="ds-panel" id="saved-jobs">{{ section_title('Saved for later', 'A shortlist of possibilities.') }}{% for job in saved_jobs %}<a class="ds-saved-job" href="{{ url_for('jobs_bp.job_detail', job_id=job.id) }}"><span class="ds-mini-icon" aria-hidden="true">{{ job.title[:1]|upper }}</span><span><strong>{{ job.title }}</strong><small>{{ job.location or job.experience_level or 'View opportunity' }}</small></span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% else %}{{ empty_state('bi-bookmark', 'Keep the good ones close', 'Save a job while browsing to find it here later.', url_for('jobs_bp.browse_jobs'), 'Explore jobs') }}{% endfor %}</section>
+        <section class="ds-panel ds-verification"><i class="bi bi-lightbulb" aria-hidden="true"></i><h2>A small step goes a long way.</h2><p>Use your interview feedback to sharpen your next answer. Your progress is saved after every submission.</p><a class="ds-text-link" href="#my-applications">Review your progress<i class="bi bi-arrow-right" aria-hidden="true"></i></a></section>
+    </aside>
 </div>
 {% endblock %}

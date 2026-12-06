@@ -33,7 +33,8 @@ def _safe_next_url(value):
 
 
 def _candidate_is_logged_in():
-    return bool(session.get('candidate_id')) and not session.get('candidate_pending_verification')
+    from app.services.rbac_service import can
+    return can('candidate.workspace') and bool(session.get('candidate_id'))
 
 
 def _candidate_is_pending_verification():
@@ -129,19 +130,8 @@ def resend_candidate_otp():
 
 @candidate_bp.route('/logout', methods=['GET'])
 def candidate_logout():
-    session.pop('active_interview', None)
-    session.pop('candidate_challenge', None)
-    session.pop('candidate_id', None)
-    session.pop('candidate_email', None)
-    session.pop('candidate_verify_email', None)
-    session.pop('candidate_register_data', None)
-    session.pop('candidate_login_attempt', None)
-    session.pop('candidate_auth_flow', None)
-    session.pop('candidate_pending_verification', None)
-    session.pop('candidate_next_url', None)
-
-    flash("You have been logged out", "success")
-    return redirect(url_for('jobs_bp.index'))
+    session.clear()
+    return redirect(url_for('auth_bp.login_page'))
 
 
 @candidate_bp.route('/profile', methods=['GET'])

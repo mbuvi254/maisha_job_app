@@ -68,7 +68,7 @@
                                 <div class="alert alert-success">{{ success }}</div>
                             {% endif %}
 
-                            <form action="{{ url_for('employer_bp.login_employer') }}" method="post" class="vstack gap-3">
+                            <form action="{{ url_for('auth_bp.login_page') }}" method="post" class="vstack gap-3"><input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
                                 <div>
                                     <label for="email" class="form-label">Email</label>
                                     <div class="input-group">

@@ -100,7 +100,7 @@
                                 <div class="alert alert-success">{{ success }}</div>
                             {% endif %}
 
-                            <form method="POST" action="{{ url_for('employer_bp.verify_employer') }}" class="vstack gap-3">
+                            <form method="POST" action="{{ url_for('employer_bp.verify_employer') }}" class="vstack gap-3"><input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
                                 <div>
                                     <label for="otp" class="form-label">Verification Code</label>
                                     <input
@@ -125,7 +125,7 @@
                                 <a href="{{ url_for('employer_bp.resend_employer_otp') }}" class="btn btn-outline-secondary">
                                     <i class="bi bi-arrow-clockwise me-1"></i> Resend OTP
                                 </a>
-                                <a href="{{ url_for('employer_bp.login_employer') }}" class="btn btn-outline-dark">
+                                <a href="{{ url_for('auth_bp.login_page') }}" class="btn btn-outline-dark">
                                     <i class="bi bi-arrow-left me-1"></i> Back to Login
                                 </a>
                             </div>

@@ -8,6 +8,8 @@ def get_platform_activity():
         with conn.cursor() as cursor:
             cursor.execute("""SELECT
                 (SELECT COUNT(*) FROM candidates) AS candidates,
+                (SELECT COUNT(*) FROM employer_kyc WHERE status='pending') AS pending_kyc,
+                (SELECT COUNT(*) FROM jobs WHERE moderation_status='pending') AS pending_jobs,
                 (SELECT COUNT(*) FROM applications) AS applications,
                 (SELECT COUNT(*) FROM interviews WHERE status='completed') AS completed_interviews,
                 (SELECT COUNT(*) FROM interviews WHERE status='in_progress') AS active_interviews,

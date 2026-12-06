@@ -1,0 +1,10 @@
+{% macro metric(label, value, note, icon, tone='') %}
+<div class="ds-metric {{ tone }}"><div class="ds-metric-top"><span>{{ label }}</span><i class="bi {{ icon }}" aria-hidden="true"></i></div><strong>{{ value }}</strong><small>{{ note }}</small></div>
+{% endmacro %}
+{% macro section_title(title, subtitle='', href='', action='View all') %}
+<div class="ds-section-heading"><div><h2>{{ title }}</h2>{% if subtitle %}<p>{{ subtitle }}</p>{% endif %}</div>{% if href %}<a class="ds-text-link" href="{{ href }}">{{ action }}<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>{% endif %}</div>
+{% endmacro %}
+{% macro empty_state(icon, title, text, href='', action='') %}
+<div class="ds-empty"><span class="ds-empty-icon"><i class="bi {{ icon }}" aria-hidden="true"></i></span><h3>{{ title }}</h3><p>{{ text }}</p>{% if href %}<a class="btn btn-outline-primary btn-sm" href="{{ href }}">{{ action }}<i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a>{% endif %}</div>
+{% endmacro %}
+{% macro status(value) %}<span class="ds-status status-{{ value|default('submitted', true)|replace('_', '-') }}">{{ value|default('Submitted', true)|replace('_', ' ')|title }}</span>{% endmacro %}

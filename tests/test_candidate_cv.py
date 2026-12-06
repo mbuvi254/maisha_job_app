@@ -1,3 +1,4 @@
+from auth_support import enable_rbac
 import io
 from pathlib import Path
 import tempfile
@@ -22,17 +23,18 @@ def cv_docx():
 
 class CvTests(unittest.TestCase):
     def setUp(self):
+        enable_rbac(self)
         app.config.update(TESTING=True, SECRET_KEY='test')
         self.client = app.test_client()
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
         self.candidate = dict(id='candidate', email='candidate@example.invalid', first_name='Amina')
-        self.job = dict(id='job', title='Backend Developer', ai_enabled=True, resume_required=True,
+        self.job = dict(moderation_status='approved',employer_kyc_status='approved',posting_status='live',live_from=datetime(2020,1,1),live_until=datetime(2099,1,1),id='job', title='Backend Developer', ai_enabled=True, resume_required=True,
                         skills='Python, SQL, Flask', description='API development and testing',
                         deadline=datetime.now() + timedelta(days=10))
         with self.client.session_transaction() as session:
-            session['candidate_id'] = 'candidate'
+            session['candidate_id'] = 'candidate'; session['user_id']='candidate'
             session['auth_csrf'] = 'csrf'
 
     def test_valid_docx_is_saved_privately_and_bad_files_rejected(self):
@@ -55,7 +57,7 @@ class CvTests(unittest.TestCase):
 
     def test_upload_requires_authentication_and_csrf(self):
         client = app.test_client()
-        self.assertEqual(client.post('/candidates/profile/cv').status_code, 302)
+        self.assertEqual(client.post('/candidates/profile/cv').status_code, 401)
         self.assertEqual(self.client.post('/candidates/profile/cv').status_code, 400)
 
     def test_upload_persists_text_and_refreshes_matches(self):

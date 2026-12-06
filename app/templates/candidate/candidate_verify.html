@@ -27,7 +27,7 @@
                         <div class="col-12 d-flex flex-wrap gap-2 pt-2">
                             <button type="submit" class="btn btn-primary btn-lg">Verify</button>
                             <a href="{{ url_for('candidate_bp.resend_candidate_otp') }}" class="btn btn-outline-primary btn-lg">Resend OTP</a>
-                            <a href="{{ url_for('candidate_bp.login_candidate', next=next_url) }}" class="btn btn-link btn-lg text-decoration-none">Back to login</a>
+                            <a href="{{ url_for('auth_bp.login_page', next=next_url) }}" class="btn btn-link btn-lg text-decoration-none">Back to login</a>
                         </div>
                     </form>
                 </div>

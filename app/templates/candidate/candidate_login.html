@@ -16,7 +16,7 @@
                         <div class="alert alert-danger">{{ error }}</div>
                     {% endif %}
 
-                    <form method="POST" action="{{ url_for('candidate_bp.login_candidate', next=next_url) }}" class="row g-3">
+                    <form method="POST" action="{{ url_for('auth_bp.login_page', next=next_url) }}" class="row g-3">
                         <div class="col-12">
                             <label class="form-label fw-semibold">Email</label>
                             <input type="email" name="email" class="form-control form-control-lg" required>

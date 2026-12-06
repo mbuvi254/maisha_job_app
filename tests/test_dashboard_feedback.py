@@ -1,3 +1,4 @@
+from auth_support import enable_rbac
 from datetime import datetime
 import json
 import unittest
@@ -9,10 +10,11 @@ from app.services.ai_interview_service import parse_evaluation
 
 class DashboardFeedbackTests(unittest.TestCase):
     def setUp(self):
+        enable_rbac(self)
         app.config.update(TESTING=True, SECRET_KEY='test', ADMIN_EMAILS=['admin@example.invalid'])
         self.client = app.test_client()
         self.candidate = dict(id='candidate', first_name='Amina', email='candidate@example.invalid')
-        self.job = dict(id='job', title='Software Engineer', ai_enabled=True, location='Nairobi', category_name='Engineering')
+        self.job = dict(id='job', moderation_status='approved',employer_kyc_status='approved',posting_status='live',live_from=datetime(2020,1,1),live_until=datetime(2099,1,1),title='Software Engineer', ai_enabled=True, location='Nairobi', category_name='Engineering')
         self.application = dict(id='application', user_id='candidate', job_id='job',
                                 status='interview_in_progress', created_at=datetime(2026, 10, 27))
         self.interview = dict(id='interview', status='in_progress', response_count=1, total_score=8)
@@ -21,7 +23,7 @@ class DashboardFeedbackTests(unittest.TestCase):
 
     def sign_in_candidate(self):
         with self.client.session_transaction() as session:
-            session['candidate_id'] = 'candidate'
+            session['candidate_id'] = 'candidate'; session['user_id']='candidate'
 
     def test_candidate_progress_and_persisted_feedback(self):
         self.sign_in_candidate()
@@ -55,7 +57,7 @@ class DashboardFeedbackTests(unittest.TestCase):
 
     def test_admin_metrics_and_recent_activity_render(self):
         with self.client.session_transaction() as session:
-            session['admin_id'] = 'admin'
+            session['admin_id'] = 'admin'; session['user_id']='admin'
             session['admin_email'] = 'admin@example.invalid'
         activity = dict(totals=dict(candidates=12, applications=23, completed_interviews=4,
                                    active_interviews=3, answers=31, average_score=7.5),
@@ -74,8 +76,8 @@ class DashboardFeedbackTests(unittest.TestCase):
         self.assertEqual(parse_evaluation(json.dumps(good)), good)
         self.assertEqual(parse_evaluation('Here is the review:\n' + json.dumps(good) + '\nOther valid approaches exist.'), good)
         for bad in ({'score': 8, 'feedback': 'Missing model answer'}, dict(good, score=99),
-                    dict(good, score=True), dict(good, expected_answer='')):
-            with self.assertRaises(RuntimeError):
+                    dict(good, score=True), dict(good, score=False), dict(good, expected_answer='')):
+            with self.subTest(evaluation=bad), self.assertRaises(RuntimeError):
                 parse_evaluation(json.dumps(bad))
 
     def test_email_alone_cannot_start_someone_elses_interview(self):

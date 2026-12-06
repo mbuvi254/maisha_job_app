@@ -16,7 +16,7 @@
             <div class="alert alert-danger">{{ error }}</div>
         {% endif %}
 
-        <form method="POST" action="{{ url_for('employer_bp.edit_employer_profile') }}" class="row g-4">
+        <form method="POST" action="{{ url_for('employer_bp.edit_employer_profile') }}" class="row g-4"><input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}">
             <div class="col-md-6">
                 <label for="firstName" class="form-label">First Name</label>
                 <input type="text" id="firstName" name="firstName" class="form-control form-control-lg" value="{{ employer.firstName }}" required>
@@ -27,7 +27,7 @@
             </div>
             <div class="col-12">
                 <label for="email" class="form-label">Email</label>
-                <input type="email" id="email" name="email" class="form-control form-control-lg" value="{{ employer.email }}" required>
+                <input type="email" id="email" name="email" class="form-control form-control-lg" value="{{ employer.email }}" readonly aria-describedby="account-email-help"><p class="form-text" id="account-email-help">This email identifies your shared account.</p>
             </div>
             <div class="col-12">
                 <label for="phone" class="form-label">Phone Number</label>

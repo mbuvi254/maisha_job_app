@@ -17,10 +17,12 @@ class JobRepository:
                 j.*,
                 jc.name AS category_name,
                 jc.industry_id AS industry_id,
-                i.name AS industry_name
+                i.name AS industry_name,
+                k.status AS employer_kyc_status
             FROM jobs j
             LEFT JOIN job_categories jc ON jc.id = j.category_id
             LEFT JOIN industries i ON i.id = jc.industry_id
+            LEFT JOIN employer_kyc k ON k.user_id = j.employer_id
             WHERE j.employer_id=%s
             ORDER BY j.created_at DESC
             """,
@@ -42,10 +44,12 @@ class JobRepository:
                 j.*,
                 jc.name AS category_name,
                 jc.industry_id AS industry_id,
-                i.name AS industry_name
+                i.name AS industry_name,
+                k.status AS employer_kyc_status
             FROM jobs j
             LEFT JOIN job_categories jc ON jc.id = j.category_id
             LEFT JOIN industries i ON i.id = jc.industry_id
+            LEFT JOIN employer_kyc k ON k.user_id = j.employer_id
             WHERE j.id=%s
             LIMIT 1
             """,
@@ -57,79 +61,39 @@ class JobRepository:
         conn.close()
         return row
 
+    JOB_FIELDS = ('employer_id','category_id','title','description','skills','experience_level',
+        'ai_enabled','is_technical','resume_required','deadline','responsibilities','requirements',
+        'who_should_apply','salary_insight','location','employment_type','work_mode','pay_period',
+        'currency','pay_min','pay_max','accommodation','schedule')
+
     def insert(self, data):
         conn = self.get_connection()
-        cursor = conn.cursor()
         job_id = str(uuid.uuid4())
-
-        cursor.execute(
-            """
-            INSERT INTO jobs (
-                id, employer_id, category_id, title, description, skills, experience_level, ai_enabled, is_technical, resume_required, deadline, responsibilities, requirements, who_should_apply, salary_insight, location
-            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                job_id,
-                data.get("employer_id"),
-                data.get("category_id"),
-                data.get("title"),
-                data.get("description"),
-                data.get("skills"),
-                data.get("experience_level"),
-                1 if data.get("ai_enabled") else 0,
-                1 if data.get("is_technical") else 0,
-                1 if data.get("resume_required") else 0,
-                data.get("deadline"),
-                data.get("responsibilities"),
-                data.get("requirements"),
-                data.get("who_should_apply"),
-                data.get("salary_insight"),
-                data.get("location"),
-            )
-        )
-        conn.commit()
-
-        cursor.close()
-        conn.close()
-        return job_id
+        try:
+            with conn.cursor() as cursor:
+                columns = ('id','moderation_status') + self.JOB_FIELDS
+                cursor.execute('INSERT INTO jobs (' + ','.join(columns) + ') VALUES (' + ','.join(['%s']*len(columns)) + ')',
+                               (job_id,'draft') + tuple(data.get(field) for field in self.JOB_FIELDS))
+            conn.commit()
+            return job_id
+        finally:
+            conn.close()
 
     def update(self, job_id, data):
         conn = self.get_connection()
-        cursor = conn.cursor()
+        try:
+            with conn.cursor() as cursor:
+                fields = tuple(field for field in self.JOB_FIELDS if field != 'employer_id')
+                cursor.execute('UPDATE jobs SET ' + ','.join(field+'=%s' for field in fields) +
+                    ",moderation_status=IF(posting_status='draft','draft','pending'),moderation_revision=moderation_revision+1,reviewed_by=NULL,reviewed_at=NULL,review_note=NULL WHERE id=%s AND employer_id=%s",
+                    tuple(data.get(field) for field in fields) + (job_id,data.get('employer_id')))
+                updated = cursor.rowcount > 0
+            conn.commit()
+            return updated
+        finally:
+            conn.close()
 
-        cursor.execute(
-            """
-            UPDATE jobs
-            SET category_id=%s, title=%s, description=%s, skills=%s, experience_level=%s, ai_enabled=%s, is_technical=%s, resume_required=%s, deadline=%s, responsibilities=%s, requirements=%s, who_should_apply=%s, salary_insight=%s, location=%s
-            WHERE id=%s AND employer_id=%s
-            """,
-            (
-                data.get("category_id"),
-                data.get("title"),
-                data.get("description"),
-                data.get("skills"),
-                data.get("experience_level"),
-                1 if data.get("ai_enabled") else 0,
-                1 if data.get("is_technical") else 0,
-                1 if data.get("resume_required") else 0,
-                data.get("deadline"),
-                data.get("responsibilities"),
-                data.get("requirements"),
-                data.get("who_should_apply"),
-                data.get("salary_insight"),
-                data.get("location"),
-                job_id,
-                data.get("employer_id"),
-            )
-        )
-        conn.commit()
-        updated = cursor.rowcount > 0
-
-        cursor.close()
-        conn.close()
-        return updated
-
-    def fetch_all(self, industry_id=None, category_id=None, experience_level=None, hide_expired=True):
+    def fetch_all(self, industry_id=None, category_id=None, experience_level=None, hide_expired=True, employment_type=None, work_mode=None, accommodation=None):
         conn = self.get_connection()
         cursor = conn.cursor()
 
@@ -138,15 +102,24 @@ class JobRepository:
                 j.*,
                 jc.name AS category_name,
                 jc.industry_id AS industry_id,
-                i.name AS industry_name
+                i.name AS industry_name,
+                k.status AS employer_kyc_status
             FROM jobs j
             LEFT JOIN job_categories jc ON jc.id = j.category_id
             LEFT JOIN industries i ON i.id = jc.industry_id
+            LEFT JOIN employer_kyc k ON k.user_id = j.employer_id
         """
         params = []
         conditions = []
         if hide_expired:
             conditions.append("(j.deadline IS NULL OR j.deadline > NOW())")
+            conditions.append("j.moderation_status='approved'")
+            conditions.append("k.status='approved'")
+            conditions.append("j.posting_status='live' AND j.live_from<=UTC_TIMESTAMP() AND j.live_until>UTC_TIMESTAMP()")
+        for field,value in [('employment_type',employment_type),('work_mode',work_mode),('accommodation',accommodation)]:
+            if value:
+                conditions.append(f'j.{field}=%s')
+                params.append(value)
         if industry_id:
             conditions.append("i.id=%s")
             params.append(industry_id)

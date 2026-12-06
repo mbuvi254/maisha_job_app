@@ -30,10 +30,40 @@
                 items.forEach(text => { const item = document.createElement('li'); item.textContent = text; list.append(item); });
                 box.append(list);
             } else { const paragraph = document.createElement('p'); paragraph.textContent = section.text; box.append(paragraph); }
+            // Add reader button for strengths and improvements sections
+            if (section.kind === 'strengths' || section.kind === 'improvements') {
+                const sectionId = target.id + '-' + section.kind;
+                box.id = sectionId;
+                const readerButton = createReaderButton('#' + sectionId, 'Read ' + section.title);
+                readerButton.classList.add('ms-2');
+                if (section.title) {
+                    heading.appendChild(readerButton);
+                } else {
+                    box.insertBefore(readerButton, box.firstChild);
+                }
+            }
             fragment.append(box);
         }
         target.replaceChildren(fragment);
         target.classList.add('structured-feedback');
+        // Notify speech reader that content has changed
+        if (typeof window !== 'undefined' && window.dispatchEvent) {
+            window.dispatchEvent(new Event('speech-content-changed'));
+        }
+    }
+    function createReaderButton(target, label) {
+        const span = document.createElement('span');
+        span.setAttribute('data-speech-reader', '');
+        span.setAttribute('data-target', target);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-sm btn-outline-primary';
+        button.setAttribute('data-read', '');
+        button.setAttribute('aria-label', label);
+        button.title = label;
+        button.innerHTML = '<i class="bi bi-volume-up" aria-hidden="true"></i>';
+        span.appendChild(button);
+        return span;
     }
     root.InterviewFeedback = { parse: parseFeedback, render: renderFeedback };
     if (typeof module !== 'undefined') module.exports = root.InterviewFeedback;

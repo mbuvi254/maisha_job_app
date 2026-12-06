@@ -15,68 +15,43 @@
     </div>
 
     {% if jobs %}
-        <div class="row g-3">
+        <div class="employer-job-grid">
             {% for job in jobs %}
-                <div class="col-md-6 col-xl-4">
-                    <div class="card h-100 border-0 shadow-sm rounded-4">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
-                                <div>
+                <div class="employer-job-cell">
+                    <div class="card employer-job-card h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="employer-job-heading mb-3">
+                                <div class="employer-job-title">
                                     <h2 class="h5 mb-1">{{ job.title }}</h2>
                                     <div class="text-muted small">{{ job.experience_level }}</div>
                                 </div>
-                                <div class="d-flex flex-column gap-2 align-items-end">
+                                <div class="employer-job-flags">
                                     {% if job.ai_enabled %}
                                         <span class="badge text-bg-info">AI</span>
                                     {% endif %}
                                     {% if job.resume_required %}
                                         <span class="badge text-bg-warning text-dark">Resume</span>
                                     {% endif %}
-                                    <span class="badge text-bg-light border">Job</span>
+                                    <span class="badge text-bg-light border">{{ job.posting_status|default('draft',true)|replace('_',' ')|title }}</span>
                                 </div>
                             </div>
 
-                            <div class="d-flex flex-wrap gap-2 mb-3">
-                                {% if job.industry_name %}
-                                    <span class="badge rounded-pill text-bg-light border">{{ job.industry_name }}</span>
-                                {% endif %}
-                                {% if job.category_name %}
-                                    <span class="badge rounded-pill text-bg-primary-subtle text-primary border border-primary-subtle">{{ job.category_name }}</span>
-                                {% endif %}
+                            {% set skills = (job.skills or '').split(',')|map('trim')|reject('equalto','')|list %}
+                            <div class="employer-job-preview">
+                                <div class="small text-uppercase text-muted mb-2">Required skills</div>
+                                <div class="employer-job-skill-preview" tabindex="0" role="region" aria-label="Required skills for {{ job.title }}">{% for skill in skills %}<span class="badge text-bg-light border">{{ skill }}</span>{% else %}<span class="small text-muted">No skills listed</span>{% endfor %}</div>
+                                <button class="employer-job-more" type="button" data-bs-toggle="modal" data-bs-target="#job-more-{{ loop.index }}" aria-label="See more about {{ job.title }}">See more <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>
                             </div>
-
-                            <!-- <p class="text-muted small mb-3">{{ job.description or 'No description provided.' }}</p> -->
-
-                            {% if job.skills %}
-                                <div class="mb-3">
-                                    <div class="small text-uppercase text-muted mb-1">Skills</div>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        {% for skill in job.skills.split(',') %}
-                                            <span class="badge text-bg-light border">{{ skill.strip() }}</span>
-                                        {% endfor %}
-                                    </div>
-                                </div>
-                            {% endif %}
-
-                            {% if job.deadline %}
-                                <div class="small text-muted">
-                                    <i class="bi bi-calendar-event me-1"></i>
-                                    Deadline: {{ job.deadline }}
-                                </div>
-                            {% endif %}
-
-                            <div class="small text-muted mt-2">
-                                <div><strong>Industry:</strong> {{ job.industry_name or 'Unassigned' }}</div>
-                                <div><strong>Category:</strong> {{ job.category_name or 'Unassigned' }}</div>
-                            </div>
-
-                            <div class="d-flex flex-wrap gap-2 mt-4">
+                            <a class="ds-text-link mt-2" href="{{ url_for('posting_bp.extend_post' if job.posting_status == 'live' else 'posting_bp.request_post',job_id=job.id) }}">{{ 'Posting / invoice' if job.posting_status in ['awaiting_payment','awaiting_approval'] else ('Renew posting' if job.posting_status == 'expired' else ('Extend listing' if job.posting_status == 'live' else 'Request posting')) }}<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+                            {% if job.posting_status == 'live' %}<form class="mt-1" method="post" action="{{ url_for('posting_bp.close_post',job_id=job.id) }}"><input type="hidden" name="csrf_token" value="{{ auth_csrf_token() }}"><button class="ws-signout" type="submit">Close listing</button></form>{% endif %}
+                            <div class="employer-job-buttons mt-auto pt-4">
                                 <a href="{{ url_for('employer_bp.view_job', job_id=job.id) }}" class="btn btn-outline-primary btn-sm">View</a>
                                 <a href="{{ url_for('employer_bp.edit_job', job_id=job.id) }}" class="btn btn-primary btn-sm">Edit</a>
                                 <a href="{{ url_for('employer_bp.view_job_applications', job_id=job.id) }}" class="btn btn-outline-secondary btn-sm">Applications</a>
                             </div>
                         </div>
                     </div>
+                    <div class="modal fade" id="job-more-{{ loop.index }}" tabindex="-1" aria-labelledby="job-more-title-{{ loop.index }}" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="job-more-title-{{ loop.index }}">{{ job.title }}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close job details"></button></div><div class="modal-body"><h3 class="h6">All skills</h3><div class="d-flex flex-wrap gap-2 mb-4">{% for skill in skills %}<span class="badge text-bg-light border employer-job-full-skill">{{ skill }}</span>{% else %}<p class="small text-muted">No skills listed.</p>{% endfor %}</div><dl class="ds-insight-list"><div><dt>Industry</dt><dd>{{ job.industry_name or 'Unassigned' }}</dd></div><div><dt>Category</dt><dd>{{ job.category_name or 'Unassigned' }}</dd></div><div><dt>Experience</dt><dd>{{ job.experience_level or 'Not specified' }}</dd></div>{% if job.deadline %}<div><dt>Deadline</dt><dd>{{ job.deadline }}</dd></div>{% endif %}</dl></div><div class="modal-footer"><a class="btn btn-primary" href="{{ url_for('employer_bp.view_job',job_id=job.id) }}">View full job</a></div></div></div></div>
                 </div>
             {% endfor %}
         </div>

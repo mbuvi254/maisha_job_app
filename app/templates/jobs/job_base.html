@@ -194,8 +194,9 @@
         }
     </style>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/maisha.css', v='20261027-jobs') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='20261027-refresh') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='20261206-workspace') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/pwa-navigation.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/discovery.css', v='1') }}">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg navbar-light fixed-top topbar" aria-label="Main navigation">
@@ -205,12 +206,13 @@
             </a>
             <div class="primary-navigation d-none d-lg-flex">{% include 'jobs/_primary_links.html' %}</div>
             <div class="top-navigation-actions">
-                <a class="employer-nav-link d-none d-xl-inline" href="{{ url_for('employer_bp.login_employer') }}">For employers</a>
+{% from 'shared/reader.html' import voice_controller %}{{ voice_controller() }}
+                <a class="employer-nav-link d-none d-xl-inline" href="{{ url_for('auth_bp.login_page') }}">For employers</a>
                 <button type="button" class="btn theme-toggle" data-theme-toggle aria-label="Switch to dark mode"><i class="bi bi-moon" aria-hidden="true"></i></button>
                 <a class="btn btn-primary d-none d-lg-inline-flex align-items-center gap-2" href="{{ url_for('jobs_bp.browse_jobs') }}">Find Jobs <i class="bi bi-arrow-right"></i></a>
                 {% if session.get('candidate_id') %}
                 <button class="btn btn-outline-primary d-none d-lg-inline-flex" type="button" data-bs-toggle="offcanvas" data-bs-target="#candidateOffcanvas" aria-controls="candidateOffcanvas" aria-label="Open candidate menu"><i class="bi bi-person-circle"></i></button>
-                {% else %}<a class="small d-none d-lg-inline" href="{{ url_for('candidate_bp.login_candidate') }}">Sign in</a>{% endif %}
+                {% else %}<a class="small d-none d-lg-inline" href="{{ url_for('auth_bp.login_page') }}">Sign in</a>{% endif %}
                 <button class="btn btn-outline-primary d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#siteNavigation" aria-controls="siteNavigation" aria-label="Open navigation menu"><i class="bi bi-list"></i></button>
             </div>
         </div>
@@ -220,8 +222,8 @@
         <div class="offcanvas-body">
             <nav class="mobile-primary-navigation" aria-label="Mobile navigation">{% include 'jobs/_primary_links.html' %}</nav>
             <a class="btn btn-primary w-100 my-4" href="{{ url_for('jobs_bp.browse_jobs') }}">Find Jobs <i class="bi bi-arrow-right ms-2"></i></a>
-            {% if session.get('candidate_id') %}<a class="d-block mb-3" href="{{ url_for('candidate_bp.candidate_profile') }}">My applications &amp; interviews</a><a class="d-block mb-3" href="{{ url_for('candidate_bp.candidate_logout') }}">Sign out</a>{% else %}<a class="d-block mb-3" href="{{ url_for('candidate_bp.login_candidate') }}">Candidate sign in</a>{% endif %}
-            <a class="d-block mb-3" href="{{ url_for('employer_bp.login_employer') }}">For employers</a>
+            {% if session.get('candidate_id') %}<a class="d-block mb-3" href="{{ url_for('candidate_bp.candidate_profile') }}">My applications &amp; interviews</a><a class="d-block mb-3" href="{{ url_for('candidate_bp.candidate_logout') }}">Sign out</a>{% else %}<a class="d-block mb-3" href="{{ url_for('auth_bp.login_page') }}">Candidate sign in</a>{% endif %}
+            <a class="d-block mb-3" href="{{ url_for('auth_bp.login_page') }}">For employers</a>
         </div>
     </div>
 
@@ -269,8 +271,8 @@
         {% endwith %}
     </div>
 
-    {% if session.get('candidate_id') %}
-    <aside class="container mt-3"><details class="workspace-panel" open><summary><i class="bi bi-stars"></i> Your job matches — available on every page</summary><div id="persistent-job-matches" class="mt-3" data-url="{{ url_for('candidate_bp.match_preview') }}">Loading matches…</div></details></aside>
+    {% if session.get('candidate_id') and request.endpoint != 'candidate_bp.candidate_profile' %}
+    <aside class="container mt-3"><details class="workspace-panel"><summary><i class="bi bi-stars"></i> Your job matches</summary><div id="persistent-job-matches" class="mt-3" data-url="{{ url_for('candidate_bp.match_preview') }}">Loading matches…</div></details></aside>
     <script>document.addEventListener('DOMContentLoaded',()=>{const box=document.getElementById('persistent-job-matches');fetch(box.dataset.url).then(r=>{if(!r.ok)throw Error();return r.text()}).then(html=>box.innerHTML=html).catch(()=>{box.textContent='Matches are temporarily unavailable. Open AI Job Match to try again.'})});</script>
     {% endif %}
     {% block content %}{% endblock %}
@@ -287,5 +289,6 @@
     </script>
     {% include 'shared/pwa_navigation.html' %}
     <script src="{{ url_for('static', filename='js/pwa-navigation.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/speech-reader.js', v='3') }}" defer></script>
 </body>
 </html>

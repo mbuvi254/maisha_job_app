@@ -1,3 +1,4 @@
+from auth_support import enable_rbac
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +10,7 @@ from app.services.resume_ai_service import _resume_file_path
 
 class ResumeStorageTests(unittest.TestCase):
     def setUp(self):
+        enable_rbac(self)
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
@@ -43,7 +45,7 @@ class ResumeStorageTests(unittest.TestCase):
     def test_candidate_can_view_legacy_pdf_inline(self):
         (self.legacy/'cv.pdf').write_bytes(b'%PDF-1.4 test')
         with self.client.session_transaction() as session:
-            session['candidate_id']='candidate'
+            session['candidate_id']='candidate'; session['user_id']='candidate'
         with patch('app.blueprints.candidate_bp.get_candidate_by_id',return_value=self.candidate):
             response=self.client.get('/candidates/profile/cv')
         self.assertEqual(response.status_code,200)
@@ -54,7 +56,7 @@ class ResumeStorageTests(unittest.TestCase):
 
     def test_missing_profile_file_guides_owner_to_reupload(self):
         with self.client.session_transaction() as session:
-            session['candidate_id']='candidate'
+            session['candidate_id']='candidate'; session['user_id']='candidate'
         with patch('app.blueprints.candidate_bp.get_candidate_by_id',return_value=self.candidate):
             response=self.client.get('/candidates/profile/cv')
         self.assertEqual(response.status_code,302)
@@ -65,7 +67,7 @@ class ResumeStorageTests(unittest.TestCase):
     def test_employer_can_view_applicant_cv_but_other_employers_cannot(self):
         (self.legacy/'cv.pdf').write_bytes(b'%PDF-1.4 original')
         with self.client.session_transaction() as session:
-            session['employer_id']='employer'
+            session['employer_id']='employer'; session['user_id']='employer'
         with patch('app.blueprints.jobs_bp.get_application_by_id',return_value=self.application), patch('app.blueprints.jobs_bp.get_job_by_id',return_value={'id':'job','employer_id':'employer'}):
             response=self.client.get('/applications/application/resume')
         self.assertEqual(response.status_code,200)
@@ -76,7 +78,7 @@ class ResumeStorageTests(unittest.TestCase):
 
     def test_missing_employer_resume_explains_recovery_without_substituting_cv(self):
         with self.client.session_transaction() as session:
-            session['employer_id']='employer'
+            session['employer_id']='employer'; session['user_id']='employer'
         # Use real template paths while the missing file is resolved in configured private storage.
         self.patch.stop()
         with patch('app.blueprints.jobs_bp.get_application_by_id',return_value=self.application), patch('app.blueprints.jobs_bp.get_job_by_id',return_value={'id':'job','employer_id':'employer'}):

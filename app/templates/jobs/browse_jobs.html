@@ -18,7 +18,7 @@
             <div class="listing-avatar" aria-hidden="true">{{ (job.industry_name or job.title)[:1]|upper }}</div>
             <div class="listing-copy">
                 <h2><a href="{{ url_for('jobs_bp.job_detail', job_id=job.id) }}">{{ job.title }}</a></h2>
-                <div class="listing-meta"><span>{{ job.industry_name or 'Career opportunity' }}</span>{% if job.category_name %}<span>{{ job.category_name }}</span>{% endif %}{% if job.experience_level %}<span>{{ job.experience_level }}</span>{% endif %}{% if job.ai_enabled %}<span class="listing-ai"><i class="bi bi-stars"></i> AI interview</span>{% endif %}</div>
+                <div class="listing-meta">{% if job.employment_type %}<span>{{ job_employment_types.get(job.employment_type,job.employment_type) }}</span>{% endif %}{% if job.accommodation in ['live_in','live_out'] %}<span>{{ job_accommodation[job.accommodation] }}</span>{% endif %}<span>{{ job.industry_name or 'Career opportunity' }}</span>{% if job.category_name %}<span>{{ job.category_name }}</span>{% endif %}{% if job.experience_level %}<span>{{ job.experience_level }}</span>{% endif %}{% if job.ai_enabled %}<span class="listing-ai"><i class="bi bi-stars"></i> AI interview</span>{% endif %}</div>
                 {% if job.skills %}{% set skills = job.skills.split(',') %}<div class="listing-skills">{% for skill in skills[:4] %}<span class="skill-chip">{{ skill.strip() }}</span>{% endfor %}{% if skills|length > 4 %}<span class="more-skills">+{{ skills|length - 4 }}</span>{% endif %}</div>{% endif %}
             </div>
             <a class="btn listing-view" href="{{ url_for('jobs_bp.job_detail', job_id=job.id) }}" aria-label="View {{ job.title }}">View details <i class="bi bi-arrow-up-right"></i></a>

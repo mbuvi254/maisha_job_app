@@ -1,13 +1,16 @@
 {% extends 'jobs/job_base.html' %}
 {% block page_title %}Find your next opportunity · Maisha Jobs{% endblock %}
 {% block content %}
-<section class="discovery-hero">
-    <div class="live-pill"><span class="status-dot"></span> {{ jobs|length }} {{ 'matching opportunities' if search_query or selected_industry_id or selected_category_id or selected_experience_level else 'opportunities to explore' }}</div>
-    <h1>Find roles that<br><span>fit your experience.</span></h1>
-    <p class="hero-copy">Upload your resume to discover jobs that share your skills, or search open roles directly.</p>
-    <div class="hero-actions"><a href="{{ url_for('candidate_bp.resume_matches') }}" class="btn btn-primary">Upload resume to see matches <i class="bi bi-arrow-right ms-2"></i></a><a href="{{ url_for('employer_bp.login_employer') }}" class="btn btn-outline-primary">Find your next hire</a></div>
-    <div class="hero-trust"><span><i class="bi bi-check-circle"></i> Browse without an account</span><span><i class="bi bi-check-circle"></i> Apply with your profile</span><span><i class="bi bi-check-circle"></i> Track your progress</span></div>
+<section class="discovery-hero discovery-refresh">
+    <div class="live-pill"><span class="status-dot"></span>{{ jobs|length }} opportunities to explore</div>
+    <h1>Good work starts with<br><span>the right opportunity.</span></h1>
+    <p class="hero-copy">From professional careers to casual and domestic work. Find opportunities that fit your skills, your schedule, and your next step.</p>
+    <div class="hero-actions"><a href="{{ url_for('jobs_bp.browse_jobs') }}" class="btn btn-primary">Browse jobs <i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a><a href="{{ url_for('candidate_bp.resume_matches') }}" class="btn btn-outline-primary">Match my resume</a></div>
+    <form class="discovery-search" action="{{ url_for('jobs_bp.browse_jobs') }}" method="get"><label class="visually-hidden" for="hero-search">Search jobs</label><i class="bi bi-search" aria-hidden="true"></i><input id="hero-search" name="q" type="search" value="{{ search_query }}" placeholder="Search job title, skill, or location…"><button class="btn btn-primary" type="submit">Search jobs <i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></button></form>
+    <nav class="discovery-shortcuts" aria-label="Popular job searches"><span>EXPLORE WORK</span>{% for label,params in [('Casual work',{'employment_type':'casual'}),('Domestic work',{'q':'domestic'}),('Live-in jobs',{'accommodation':'live_in'}),('Part-time',{'employment_type':'part_time'}),('Remote',{'work_mode':'remote'})] %}<a href="{{ url_for('jobs_bp.browse_jobs',**params) }}">{{ label }}</a>{% endfor %}</nav>
+    <div class="hero-trust"><span><i class="bi bi-check-circle" aria-hidden="true"></i> Browse freely</span><span><i class="bi bi-wallet2" aria-hidden="true"></i> Daily to monthly pay</span><span><i class="bi bi-shield-check" aria-hidden="true"></i> Reviewed opportunities</span></div>
 </section>
+<section class="container discovery-summary" aria-label="Opportunity overview"><div class="discovery-summary-title"><strong>Find your next opportunity</strong><a href="{{ url_for('jobs_bp.browse_jobs') }}">Browse all jobs ↗</a></div><div class="discovery-summary-grid"><div><strong>{{ jobs|length }}</strong><span>Open opportunities</span></div><div><strong>{{ jobs|selectattr('employment_type','equalto','casual')|list|length }}</strong><span>Casual opportunities</span></div><div><strong>{{ jobs|selectattr('work_mode','equalto','remote')|list|length }}</strong><span>Remote opportunities</span></div><div><strong>{{ industries|length }}</strong><span>Industries to explore</span></div></div><div class="discovery-journey"><span>YOUR NEXT CHAPTER</span><span>Discover a role</span><i class="bi bi-arrow-right" aria-hidden="true"></i><span>Apply with your profile</span><i class="bi bi-arrow-right" aria-hidden="true"></i><span>Track your progress</span></div></section>
 <div class="container py-5" id="opportunities">
     <div class="discovery-toolbar"><div><span class="eyebrow">MAKE YOUR NEXT MOVE</span><h2 class="mt-2">Explore opportunities</h2><p class="text-muted small mb-0">A new chapter could start right here.</p></div><span class="job-tag">{{ jobs|length }} roles</span></div>
     <form method="GET" action="{{ url_for('jobs_bp.index') }}#opportunities" class="filter-panel">

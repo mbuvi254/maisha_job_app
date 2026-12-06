@@ -2,13 +2,26 @@ import pymysql
 from dotenv import load_dotenv
 import os
 import uuid
+import threading
 
 load_dotenv()
 
 class Database:
+    _initialized = set()
+    _schema_lock = threading.Lock()
+
     def __init__(self):
         self.connection = None
-        self.create_tables()
+        key = (os.getenv('DB_HOST'), os.getenv('DB_NAME'), os.getenv('DB_USER'))
+        with self._schema_lock:
+            if key not in self._initialized:
+                try:
+                    self.create_tables()
+                    self._initialized.add(key)
+                except Exception:
+                    if self.connection:
+                        self.connection.close()
+                    raise
     
     def get_connection(self):
         if self.connection is None:
@@ -23,27 +36,15 @@ class Database:
 
     def create_tables(self):
         cursor = self.get_connection().cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS employers(
-                id CHAR(36) PRIMARY KEY,
-                firstName TEXT,
-                lastName TEXT,
-                email TEXT,
-                phone TEXT,
-                verified TINYINT(1) NOT NULL DEFAULT 0,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-
-        cursor.execute("SHOW COLUMNS FROM employers LIKE 'id'")
-        employer_id_column = cursor.fetchone()
-        if employer_id_column and str(employer_id_column.get("Type", "")).lower() != "char(36)":
-            cursor.execute("ALTER TABLE employers MODIFY COLUMN id CHAR(36) NOT NULL")
-
-        cursor.execute("SHOW COLUMNS FROM employers LIKE 'verified'")
-        verified_column = cursor.fetchone()
-        if not verified_column:
-            cursor.execute("ALTER TABLE employers ADD COLUMN verified TINYINT(1) NOT NULL DEFAULT 0")
+        cursor.execute("""SELECT TABLE_NAME FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'
+            AND TABLE_NAME IN ('candidates','employers')""")
+        if cursor.fetchall():
+            cursor.close()
+            raise RuntimeError('Legacy accounts require migration. Run flask users migrate --apply before starting the app.')
+        from app.database.rbac_schema import ensure_identity_schema, create_compatibility_views
+        ensure_identity_schema(self.get_connection())
+        create_compatibility_views(self.get_connection())
 
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS jobs (
@@ -168,7 +169,7 @@ class Database:
             WHERE TABLE_SCHEMA = DATABASE()
               AND TABLE_NAME = 'jobs'
               AND COLUMN_NAME = 'employer_id'
-              AND REFERENCED_TABLE_NAME = 'employers'
+              AND REFERENCED_TABLE_NAME = 'users'
         """)
         employer_fk = cursor.fetchone()
         if not employer_fk:
@@ -176,7 +177,7 @@ class Database:
                 cursor.execute("""
                     ALTER TABLE jobs
                     ADD CONSTRAINT fk_jobs_employer
-                    FOREIGN KEY (employer_id) REFERENCES employers(id)
+                    FOREIGN KEY (employer_id) REFERENCES users(id)
                     ON DELETE CASCADE
                     ON UPDATE CASCADE
                 """)
@@ -256,28 +257,6 @@ class Database:
         """)
 
         cursor.execute("""
-            CREATE TABLE IF NOT EXISTS candidates (
-                id CHAR(36) PRIMARY KEY,
-                first_name TEXT,
-                last_name TEXT,
-                email TEXT,
-                phone TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-
-        for field, definition in (("cv_filename", "VARCHAR(255) NULL"), ("cv_name", "VARCHAR(255) NULL"),
-                                  ("cv_text", "LONGTEXT NULL"), ("cv_uploaded_at", "DATETIME NULL")):
-            cursor.execute("SHOW COLUMNS FROM candidates LIKE %s", (field,))
-            if not cursor.fetchone():
-                cursor.execute(f"ALTER TABLE candidates ADD COLUMN {field} {definition}")
-
-        cursor.execute("SHOW COLUMNS FROM candidates LIKE 'id'")
-        candidate_id_column = cursor.fetchone()
-        if candidate_id_column and str(candidate_id_column.get("Type", "")).lower() != "char(36)":
-            cursor.execute("ALTER TABLE candidates MODIFY COLUMN id CHAR(36) NOT NULL")
-
-        cursor.execute("""
             CREATE TABLE IF NOT EXISTS saved_jobs (
                 id CHAR(36) PRIMARY KEY,
                 candidate_id CHAR(36) NOT NULL,
@@ -308,7 +287,7 @@ class Database:
             WHERE TABLE_SCHEMA = DATABASE()
               AND TABLE_NAME = 'saved_jobs'
               AND COLUMN_NAME = 'candidate_id'
-              AND REFERENCED_TABLE_NAME = 'candidates'
+              AND REFERENCED_TABLE_NAME = 'users'
         """)
         saved_candidate_fk = cursor.fetchone()
         if not saved_candidate_fk:
@@ -316,7 +295,7 @@ class Database:
                 cursor.execute("""
                     ALTER TABLE saved_jobs
                     ADD CONSTRAINT fk_saved_jobs_candidate
-                    FOREIGN KEY (candidate_id) REFERENCES candidates(id)
+                    FOREIGN KEY (candidate_id) REFERENCES users(id)
                     ON DELETE CASCADE
                     ON UPDATE CASCADE
                 """)
@@ -614,5 +593,11 @@ class Database:
             except Exception as e:
                 print(f"Unable to add interview responses foreign key constraint: {e}")
 
+        from app.database.review_schema import ensure_review_schema
+        ensure_review_schema(self.get_connection())
+        from app.database.job_terms_schema import ensure_job_terms_schema
+        ensure_job_terms_schema(self.get_connection())
+        from app.database.posting_schema import ensure_posting_schema
+        ensure_posting_schema(self.get_connection())
         self.get_connection().commit()
         cursor.close()

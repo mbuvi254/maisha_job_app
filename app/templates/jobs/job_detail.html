@@ -1,6 +1,7 @@
 {% extends 'jobs/job_base.html' %}
 {% block page_title %}{{ job.title if job is defined and job else 'Job unavailable' }} · Maisha Jobs{% endblock %}
 {% block content %}
+{% from 'shared/reader.html' import reader %}
 {% if error %}
 <div class="container py-5"><div class="job-unavailable"><span class="auth-icon mx-auto"><i class="bi bi-briefcase"></i></span><h1 class="h3 mt-4">This opportunity is unavailable</h1><p class="text-muted">{{ error }}</p><a class="btn btn-primary" href="{{ url_for('jobs_bp.browse_jobs') }}">Explore open roles <i class="bi bi-arrow-right ms-2"></i></a></div></div>
 {% elif job %}
@@ -12,14 +13,23 @@
         <div class="detail-identity"><div class="listing-avatar" aria-hidden="true">{{ (job.industry_name or job.title)[:1]|upper }}</div><div><strong>{{ job.industry_name or 'Career opportunity' }}</strong><span>{{ job.category_name or 'Explore your next chapter' }}</span></div></div>
         <h1>{{ job.title }}</h1>
         <div class="detail-badges">{% if job.location %}<span><i class="bi bi-geo-alt"></i>{{ job.location }}</span>{% endif %}{% if job.experience_level %}<span><i class="bi bi-briefcase"></i>{{ job.experience_level }}</span>{% endif %}{% if job.created_at %}<span><i class="bi bi-calendar3"></i>Posted {{ job.created_at.strftime('%d %b %Y') if job.created_at.strftime is defined else job.created_at }}</span>{% endif %}{% if job.ai_enabled %}<span><i class="bi bi-stars"></i>AI interview</span>{% endif %}<span><i class="bi bi-file-earmark-text"></i>Resume {{ 'required' if job.resume_required else 'optional' }}</span></div>
-        <div class="detail-actions">{{ apply_button() }}{% if not candidate_application %}{% if session.get('candidate_id') %}<form action="{{ url_for('jobs_bp.toggle_saved_job', job_id=job.id) }}" method="POST"><button class="btn btn-outline-primary" type="submit"><i class="bi {{ 'bi-bookmark-check-fill' if saved_job else 'bi-bookmark' }} me-2"></i>{{ 'Saved' if saved_job else 'Save job' }}</button></form>{% else %}<a class="btn btn-outline-primary" href="{{ url_for('candidate_bp.login_candidate', next=url_for('jobs_bp.job_detail', job_id=job.id)) }}"><i class="bi bi-bookmark me-2"></i>Save job</a>{% endif %}{% endif %}</div>
-        <div class="detail-hero-footer">{% if not session.get('candidate_id') and not candidate_application %}<a href="{{ url_for('candidate_bp.login_candidate', next=url_for('jobs_bp.job_easy_apply', job_id=job.id)) }}">Already have a profile? Sign in for easy apply <i class="bi bi-arrow-up-right ms-1"></i></a>{% else %}<span>Manage your next steps in your candidate profile.</span>{% endif %}<span id="share-status" role="status" aria-live="polite">Applications managed on Maisha Jobs</span></div>
+        {{ reader('.detail-identity, .job-detail-hero h1, .detail-badges, .detail-section, .job-facts', 'Read job details') }}
+        <div class="detail-actions">{{ apply_button() }}{% if not candidate_application %}{% if session.get('candidate_id') %}<form action="{{ url_for('jobs_bp.toggle_saved_job', job_id=job.id) }}" method="POST"><button class="btn btn-outline-primary" type="submit"><i class="bi {{ 'bi-bookmark-check-fill' if saved_job else 'bi-bookmark' }} me-2"></i>{{ 'Saved' if saved_job else 'Save job' }}</button></form>{% else %}<a class="btn btn-outline-primary" href="{{ url_for('auth_bp.login_page', next=url_for('jobs_bp.job_detail', job_id=job.id)) }}"><i class="bi bi-bookmark me-2"></i>Save job</a>{% endif %}{% endif %}</div>
+        <div class="detail-hero-footer">{% if not session.get('candidate_id') and not candidate_application %}<a href="{{ url_for('auth_bp.login_page', next=url_for('jobs_bp.job_easy_apply', job_id=job.id)) }}">Already have a profile? Sign in for easy apply <i class="bi bi-arrow-up-right ms-1"></i></a>{% else %}<span>Manage your next steps in your candidate profile.</span>{% endif %}<span id="share-status" role="status" aria-live="polite">Applications managed on Maisha Jobs</span></div>
         <div id="share-fallback" hidden class="mt-3"><label class="form-label" for="job-link">Copy this link to share the opportunity</label><input class="form-control" id="job-link" readonly value="{{ url_for('jobs_bp.job_detail', job_id=job.id, _external=True) }}"></div>
     </div>
 </section>
 <div class="container job-detail-width detail-layout">
     <div class="detail-main">
-        <section class="detail-section" aria-labelledby="overview-heading"><h2 id="overview-heading"><span><i class="bi bi-file-earmark-text"></i></span>Overview</h2><div class="job-description">{{ (job.description or 'The employer has not added a description for this role.')|job_html }}</div></section>
+        {% if job.employment_type or job.pay_min is not none and job.pay_min is defined or job.schedule or job.accommodation in ['live_in','live_out','optional'] %}
+        <section class="detail-section" aria-labelledby="work-terms-heading"><h2 id="work-terms-heading"><span><i class="bi bi-briefcase" aria-hidden="true"></i></span>Work &amp; pay</h2><dl class="job-facts">
+            {% if job.employment_type %}<div><dt>Employment type</dt><dd>{{ job_employment_types.get(job.employment_type,job.employment_type) }}</dd></div>{% endif %}
+            {% if job.work_mode %}<div><dt>Work location</dt><dd>{{ job_work_modes.get(job.work_mode,job.work_mode) }}</dd></div>{% endif %}
+            {% if job.accommodation and job.accommodation != 'not_applicable' %}<div><dt>Accommodation</dt><dd>{{ job_accommodation.get(job.accommodation,job.accommodation) }}</dd></div>{% endif %}
+            {% if (job.pay_min is defined and job.pay_min is not none) or (job.pay_max is defined and job.pay_max is not none) %}<div><dt>Pay</dt><dd>{{ job.currency or 'KES' }} {{ '{:,.2f}'.format(job.pay_min) if job.pay_min is not none else 'Up to' }}{% if job.pay_max is not none %}{{ ' – ' if job.pay_min is not none else ' ' }}{{ '{:,.2f}'.format(job.pay_max) }}{% endif %} · {{ job_pay_periods.get(job.pay_period,job.pay_period or 'Pay period not specified') }}</dd></div>{% endif %}
+            {% if job.schedule %}<div><dt>Schedule &amp; duration</dt><dd>{{ job.schedule }}</dd></div>{% endif %}
+        </dl></section>{% endif %}
+        <section class="detail-section" aria-labelledby="overview-heading"><h2 id="overview-heading"><span><i class="bi bi-file-earmark-text"></i></span>Overview {{ reader('#public-job-description', 'Read job description') }}</h2><div id="public-job-description" class="job-description">{{ (job.description or 'The employer has not added a description for this role.')|job_html }}</div></section>
         {% for field, label, icon, fallback in [
             ('responsibilities', 'What you will do', 'bi-list-check', 'The employer has not listed the responsibilities yet.'),
             ('requirements', 'Requirements', 'bi-check2-square', 'The employer has not listed specific requirements yet.'),

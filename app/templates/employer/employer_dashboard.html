@@ -1,145 +1,48 @@
 {% extends 'employer/employer_base.html' %}
-{% block page_title %}Dashboard{% endblock %}
+{% from 'shared/dashboard_components.html' import metric, section_title, empty_state, status %}
+{% block page_title %}Hiring overview · Maisha Jobs{% endblock %}
 {% block content %}
-    <div class="page-header">
-        <div>
-            <h1 class="fw-bold mb-1">Dashboard</h1>
-            <p class="text-muted">Track activity and keep your workspace anchored in one place.</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{{ url_for('employer_bp.employer_jobs') }}" class="btn btn-outline-primary btn-lg">
-                <i class="bi bi-briefcase me-1"></i> Your Jobs
-            </a>
-            <a href="{{ url_for('employer_bp.add_job') }}" class="btn btn-primary btn-lg">
-                <i class="bi bi-plus-lg me-1"></i> New Job
-            </a>
-        </div>
+{% set publishing = namespace(approved=0,pending=0) %}
+{% for job in jobs %}{% if job.moderation_status == 'approved' and job.employer_kyc_status == 'approved' and job.posting_status == 'live' %}{% set publishing.approved=publishing.approved+1 %}{% elif job.moderation_status == 'pending' %}{% set publishing.pending=publishing.pending+1 %}{% endif %}{% endfor %}
+<header class="ds-page-header"><div><span class="ds-kicker">GREAT TEAMS START HERE</span><h1>Your hiring, at a glance.</h1><p>Make room for your next great hire. We’ll help you keep track.</p></div><div class="ds-header-actions"><a class="btn btn-outline-secondary" href="{{ url_for('employer_bp.employer_jobs') }}">Manage jobs</a><a class="btn btn-primary" href="{{ url_for('employer_bp.add_job') }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Post a job</a></div></header>
+<div class="ds-metrics">
+    {{ metric('Total applications', applications|length, 'Across all your posted roles', 'bi-inbox', 'featured') }}
+    {{ metric('Unique applicants', applicant_count, 'People exploring a future with you', 'bi-people') }}
+    {{ metric('Live paid listings', publishing.approved, 'Payment and approvals complete', 'bi-briefcase') }}
+    {{ metric('Awaiting approval', publishing.pending, 'New or edited jobs in staff review', 'bi-clock-history') }}
+</div>
+{% if employer and employer.kyc_status != 'approved' %}<section class="ds-welcome-band"><div class="ds-band-copy"><span class="ds-band-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span><div><h2>Get ready to publish your opportunities.</h2><p>Employer KYC must be approved before your jobs can appear publicly.</p></div></div><a class="btn btn-primary btn-sm" href="{{ url_for('review_bp.submit_kyc') }}">{{ 'Check verification' if employer.kyc_status == 'pending' else 'Complete verification' }}<i class="bi bi-arrow-right" aria-hidden="true"></i></a></section>{% endif %}
+{% if not jobs %}<section class="ds-welcome-band"><div class="ds-band-copy"><span class="ds-band-icon"><i class="bi bi-briefcase" aria-hidden="true"></i></span><div><h2>Your next teammate is out there.</h2><p>Publish your first role to start building your candidate pipeline.</p></div></div><a class="btn btn-primary btn-sm" href="{{ url_for('employer_bp.add_job') }}">Create your first job<i class="bi bi-arrow-right" aria-hidden="true"></i></a></section>{% endif %}
+<div class="ds-columns">
+    <div class="ds-stack">
+        <section class="ds-panel" id="applications" data-filter-scope>
+            {{ section_title('Applications', 'Meet the people interested in what you’re building.') }}
+            {% if applications %}<div class="ds-filterbar"><div class="ds-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" class="form-control" data-filter-search aria-label="Search employer applications" placeholder="Search candidates or roles…"></div><select class="form-select" data-filter-status aria-label="Filter employer applications by status"><option value="">All statuses</option>{% for group in applications|groupby('status') %}<option value="{{ group.grouper }}">{{ group.grouper|replace('_', ' ')|title }}</option>{% endfor %}</select></div><p class="ds-filter-count" data-filter-count role="status" aria-live="polite">{{ applications|length }} applications</p>
+            <div class="table-responsive"><table class="ds-table ds-table-mobile"><caption class="visually-hidden">Applications to your jobs</caption><thead><tr><th scope="col">Candidate</th><th scope="col">Applied for</th><th scope="col">Status</th><th scope="col">Score</th><th scope="col">Action</th></tr></thead><tbody>
+            {% for application in applications %}<tr data-filter-item data-status="{{ application.status }}">
+                <td data-label="Candidate"><div class="ds-table-person"><span class="ws-avatar" aria-hidden="true">{{ application.candidate.first_name[:1]|upper if application.candidate else '?' }}</span><div><strong>{{ (application.candidate.first_name ~ ' ' ~ (application.candidate.last_name or '')) if application.candidate else 'Candidate unavailable' }}</strong>{% if application.candidate %}<small>{{ application.candidate.email }}</small>{% endif %}</div></div></td>
+                <td data-label="Applied for">{% if application.job %}<a href="{{ url_for('employer_bp.view_job_applications', job_id=application.job.id) }}"><strong>{{ application.job.title }}</strong></a><small>{{ application.job.location or application.job.experience_level or 'View role' }}</small>{% else %}<span class="text-muted">Role unavailable</span>{% endif %}</td>
+                <td data-label="Status">{{ status(application.status) }}</td><td data-label="Score">{% if application.score is defined and application.score is not none %}<strong>{{ application.score }}</strong><small>Application score</small>{% else %}<span class="text-muted">Pending feedback</span>{% endif %}</td>
+                <td data-label="Action"><a class="btn btn-outline-primary btn-sm" href="{{ url_for('employer_bp.view_candidate', candidate_id=application.user_id) }}">View candidate<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></td>
+            </tr>{% endfor %}
+            </tbody></table></div><div data-filter-empty hidden>{{ empty_state('bi-search', 'No matching applications', 'Try another name, job title, or application status.') }}</div>
+            {% else %}{{ empty_state('bi-people', 'Your next great hire starts here', 'Once candidates apply to your roles, you can follow their progress and review their profiles here.', url_for('employer_bp.employer_jobs'), 'View your jobs') }}{% endif %}
+        </section>
+        <section class="ds-panel" id="your-jobs">
+            {{ section_title('Your latest roles', 'The opportunities you’re putting into the world.', url_for('employer_bp.employer_jobs'), 'All jobs') }}
+            {% for job in jobs[:5] %}<article class="ds-job-row"><div class="ds-interview-copy"><span class="ds-mini-icon" aria-hidden="true">{{ job.title[:1]|upper }}</span><div><h3><a href="{{ url_for('employer_bp.view_job', job_id=job.id) }}">{{ job.title }}</a></h3><p>{{ job.location or 'Location not specified' }}{% if job.experience_level %} · {{ job.experience_level }}{% endif %}{% if job.ai_enabled %} · AI interview{% endif %}</p></div></div><div class="ds-job-actions">{{ status(job.moderation_status or 'pending') }}<a class="ds-text-link" href="{{ url_for('employer_bp.view_job_applications', job_id=job.id) }}">Applicants<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a></div></article>
+            {% else %}{{ empty_state('bi-briefcase', 'Make your first opportunity count', 'Add a clear job description, the skills you need, and what candidates can expect.', url_for('employer_bp.add_job'), 'Post a job') }}{% endfor %}
+        </section>
     </div>
-
-    <div class="row g-4">
-        <div class="col-12 col-xxl-8">
-            <div class="row g-3 mb-4">
-                <div class="col-md-4">
-                    <div class="metric-card p-4 h-100">
-                        <div class="text-muted small text-uppercase">Applicants</div>
-                        <div class="fs-4 fw-semibold">{{ applicant_count }}</div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="metric-card p-4 h-100">
-                        <div class="text-muted small text-uppercase">Jobs Posted</div>
-                        <div class="fs-4 fw-semibold">{{ jobs|length }}</div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="metric-card p-4 h-100">
-                        <div class="text-muted small text-uppercase">Applications</div>
-                        <div class="fs-4 fw-semibold">{{ applications|length }}</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="portal-card bg-white p-4">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div>
-                        <h2 class="h5 fw-bold mb-1">Recent Applications</h2>
-                        <p class="text-muted mb-0">Candidates who recently applied to your jobs.</p>
-                    </div>
-                    <span class="badge text-bg-light border">{{ applications|length }} total</span>
-                </div>
-
-                {% if applications %}
-                    <div class="table-responsive">
-                        <table class="table align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Candidate</th>
-                                    <th>Job</th>
-                                    <th>Status</th>
-                                    <th>Score</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for application in applications %}
-                                    <tr>
-                                        <td>
-                                            {% if application.candidate %}
-                                                <div class="fw-semibold">{{ application.candidate.first_name }} {{ application.candidate.last_name }}</div>
-                                                <div class="text-muted small">{{ application.candidate.email }}</div>
-                                            {% else %}
-                                                <div class="text-muted">Candidate not found</div>
-                                                <div class="small text-muted">{{ application.user_id }}</div>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if application.job %}
-                                                <div class="fw-semibold">
-                                                    <a href="{{ url_for('employer_bp.view_job', job_id=application.job.id) }}" class="text-decoration-none">
-                                                        {{ application.job.title }}
-                                                    </a>
-                                                </div>
-                                                <div class="small text-muted">{{ application.job.experience_level or 'N/A' }}</div>
-                                            {% else %}
-                                                <div class="text-muted">Job not found</div>
-                                                <div class="small text-muted">{{ application.job_id }}</div>
-                                            {% endif %}
-                                        </td>
-                                        <td><span class="badge text-bg-primary">{{ application.status }}</span></td>
-                                        <td>{{ application.score if application.score is not none else 'Pending feedback' }}</td>
-                                        <td>
-                                            <a href="{{ url_for('employer_bp.view_candidate', candidate_id=application.user_id) }}" class="btn btn-sm btn-outline-primary">View Candidate</a>
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="text-center py-4 text-muted">No applications yet.</div>
-                {% endif %}
-            </div>
-        </div>
-
-        <div class="col-12 col-xxl-4">
-            <div class="portal-card bg-white p-4 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div>
-                        <h2 class="h5 fw-bold mb-1">Quick Actions</h2>
-                        <p class="text-muted mb-0">Common employer tasks.</p>
-                    </div>
-                </div>
-
-                <div class="d-grid gap-3">
-                    <a href="{{ url_for('employer_bp.add_job') }}" class="btn btn-primary btn-lg">
-                        <i class="bi bi-plus-lg me-1"></i> Post a Job
-                    </a>
-                    <a href="{{ url_for('employer_bp.employer_jobs') }}" class="btn btn-outline-primary btn-lg">
-                        <i class="bi bi-briefcase me-1"></i> Open Jobs
-                    </a>
-                    <a href="{{ url_for('employer_bp.manage_taxonomy') }}" class="btn btn-outline-secondary btn-lg">
-                        <i class="bi bi-diagram-3 me-1"></i> Manage Taxonomy
-                    </a>
-                </div>
-
-                <hr class="my-4">
-
-                <div class="small text-uppercase text-muted mb-3">Workspace Summary</div>
-                <div class="d-grid gap-3">
-                    <div class="metric-card p-3">
-                        <div class="text-muted small text-uppercase">Verified Employer</div>
-                        <div class="fw-semibold">{{ 'Yes' if employer and employer.verified else 'Pending' }}</div>
-                    </div>
-                    <div class="metric-card p-3">
-                        <div class="text-muted small text-uppercase">Visible Jobs</div>
-                        <div class="fw-semibold">{{ jobs|length }}</div>
-                    </div>
-                    <div class="metric-card p-3">
-                        <div class="text-muted small text-uppercase">Application Volume</div>
-                        <div class="fw-semibold">{{ applications|length }}</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <aside class="ds-stack ds-rail">
+        <section class="ds-panel">
+            {{ section_title('Hiring pipeline', 'Where your applications stand today.') }}
+            {% if applications %}<div class="ds-pipeline-summary" aria-hidden="true">{% for group in applications|groupby('status') %}<span style="flex:{{ group.list|length }}"></span>{% endfor %}</div>{% for group in applications|groupby('status') %}<div class="ds-pipeline-row"><div class="ds-pipeline-label"><span>{{ group.grouper|replace('_', ' ')|title }}</span><strong>{{ group.list|length }}</strong></div><progress class="ds-progress" value="{{ group.list|length }}" max="{{ applications|length }}" aria-label="{{ group.grouper|replace('_', ' ') }} applications">{{ group.list|length }} of {{ applications|length }}</progress></div>{% endfor %}{% else %}<div class="ds-inline-empty">Your application pipeline will take shape as candidates apply.</div>{% endif %}
+        </section>
+        <section class="ds-panel {{ '' if employer and employer.kyc_status == 'approved' else 'ds-verification' }}">
+            <span class="ds-kicker">YOUR EMPLOYER ACCOUNT</span><div class="ds-person mt-3"><span class="ds-mini-icon"><i class="bi bi-building" aria-hidden="true"></i></span><div><h2>{{ employer.firstName if employer else 'Your employer profile' }}</h2><p>{{ employer.email if employer else 'Manage your account details' }}</p></div></div>{{ status(employer.kyc_status if employer else 'not_submitted') }}<p class="ds-note">{{ 'Employer KYC approved. New and edited jobs still need staff approval.' if employer and employer.kyc_status == 'approved' else 'Complete employer KYC so staff can approve and publish your jobs.' }}</p><a class="ds-text-link mt-3" href="{{ url_for('review_bp.submit_kyc') }}">Employer verification<i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+        </section>
+        <section class="ds-panel ds-verification"><i class="bi bi-lightbulb" aria-hidden="true"></i><h2>Clarity attracts the right people.</h2><p>Describe the work, name the skills that matter, and let candidates know what success looks like.</p><a class="ds-text-link" href="{{ url_for('employer_bp.add_job') }}">Create an opportunity<i class="bi bi-arrow-right" aria-hidden="true"></i></a></section>
+    </aside>
+</div>
 {% endblock %}

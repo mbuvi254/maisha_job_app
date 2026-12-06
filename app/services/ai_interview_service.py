@@ -365,6 +365,10 @@ def parse_evaluation(text):
         data, _ = json.JSONDecoder().raw_decode(text[start:])
         score = data["score"]
 
+        # Python converts JSON booleans to 1.0/0.0; neither is a valid grade.
+        if isinstance(score, bool):
+            raise ValueError("Invalid score type")
+
         # Convert score to float and ensure it's within valid range
         try:
             score = float(score)

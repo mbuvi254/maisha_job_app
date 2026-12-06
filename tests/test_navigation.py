@@ -1,3 +1,4 @@
+from auth_support import enable_rbac
 import unittest
 from unittest.mock import patch
 
@@ -6,6 +7,7 @@ from app import app
 
 class NavigationTests(unittest.TestCase):
     def setUp(self):
+        enable_rbac(self)
         app.config.update(TESTING=True, SECRET_KEY='test')
         self.client = app.test_client()
 
@@ -28,7 +30,7 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'Upload &amp; find matches', response.data)
         with self.client.session_transaction() as session:
-            session['candidate_id'] = 'candidate'
+            session['candidate_id'] = 'candidate'; session['user_id']='candidate'
         response = self.client.get('/job-match')
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response.location.endswith('/candidates/matches'))

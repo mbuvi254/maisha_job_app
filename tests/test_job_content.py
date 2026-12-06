@@ -1,3 +1,4 @@
+from auth_support import enable_rbac
 from datetime import datetime, timedelta
 import unittest
 from unittest.mock import patch
@@ -8,10 +9,12 @@ from app.services.ai_interview_service import build_job_context
 
 class EmployerJobContentTests(unittest.TestCase):
     def setUp(self):
+        enable_rbac(self)
         app.config.update(TESTING=True, SECRET_KEY='test')
         self.client = app.test_client()
         with self.client.session_transaction() as session:
-            session['employer_id'] = 'employer'
+            session['employer_id'] = 'employer'; session['user_id']='employer'
+            session['auth_csrf']='csrf'
         self.content = dict(
             title='Engineer', category_id='category', industry_id='industry',
             description='Role overview', responsibilities='Build services\nReview code',
@@ -35,7 +38,7 @@ class EmployerJobContentTests(unittest.TestCase):
         for path, service in [('/employers/jobs/new', 'create_job'),
                               ('/employers/jobs/job/edit', 'update_job')]:
             with self.subTest(path=path), patch('app.blueprints.employer_bp.' + service, return_value={'id': 'job'}) as save:
-                response = self.client.post(path, data=dict(self.content, created_at='2000-01-01'))
+                response = self.client.post(path, data=dict(self.content, csrf_token='csrf', created_at='2000-01-01'))
                 self.assertEqual(response.status_code, 302)
                 saved = save.call_args.args[-1]
                 for field in ('description', 'responsibilities', 'requirements', 'who_should_apply', 'salary_insight', 'location'):
@@ -49,7 +52,7 @@ class EmployerJobContentTests(unittest.TestCase):
         for value in ('Build services\nReview code', 'Python and SQL', 'Nairobi · Hybrid', '12 Jan 2025'):
             self.assertIn(value.encode(), response.data)
         with patch('app.blueprints.employer_bp.get_category_by_id', return_value=None):
-            response = self.client.post('/employers/jobs/job/edit', data=dict(self.content, requirements='Changed requirement', deadline=''))
+            response = self.client.post('/employers/jobs/job/edit', data=dict(self.content, csrf_token='csrf', requirements='Changed requirement', deadline=''))
         self.assertIn(b'Changed requirement', response.data)
         self.assertIn(b'value=""', response.data)
         self.assertIn(b'Category is required', response.data)

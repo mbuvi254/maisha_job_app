@@ -1,3 +1,4 @@
+from auth_support import enable_rbac
 from datetime import datetime, timedelta
 import unittest
 from unittest.mock import patch
@@ -6,11 +7,12 @@ from app import app
 
 
 def sample_job(number=1):
-    return dict(id=f'job-{number}', title=f'Software Engineer {number}', description='Build useful products.\nCollaborate with the team.', skills='Python, Flask, SQL, Git, Testing', industry_name='Technology', category_name='Software Engineering', category_id='software', experience_level='Senior', resume_required=True, ai_enabled=True, created_at=datetime.now(), deadline=datetime.now()+timedelta(days=30))
+    return dict(id=f'job-{number}', moderation_status='approved',employer_kyc_status='approved',posting_status='live',live_from=datetime(2020,1,1),live_until=datetime(2099,1,1),title=f'Software Engineer {number}', description='Build useful products.\nCollaborate with the team.', skills='Python, Flask, SQL, Git, Testing', industry_name='Technology', category_name='Software Engineering', category_id='software', experience_level='Senior', resume_required=True, ai_enabled=True, created_at=datetime.now(), deadline=datetime.now()+timedelta(days=30))
 
 
 class JobPageTests(unittest.TestCase):
     def setUp(self):
+        enable_rbac(self)
         app.config.update(TESTING=True, SECRET_KEY='test-secret')
         self.client=app.test_client()
         self.jobs=[sample_job(n) for n in range(1,26)]
@@ -50,14 +52,14 @@ class JobPageTests(unittest.TestCase):
         self.assertIn(b'Second paragraph',response.data)
 
     def test_applied_candidate_sees_status_instead_of_apply(self):
-        with self.client.session_transaction() as session:session['candidate_id']='candidate-1'
+        with self.client.session_transaction() as session:session['candidate_id']='candidate-1'; session['user_id']='candidate-1'
         with patch('app.blueprints.jobs_bp.get_candidate_by_id',return_value={'id':'candidate-1'}),patch('app.blueprints.jobs_bp.get_application_by_candidate_and_job',return_value={'id':'application-1'}),patch('app.blueprints.jobs_bp.get_saved_job_by_candidate_and_job',return_value=None):
             response=self.client.get('/jobs/job-1')
         self.assertIn(b'Application submitted',response.data)
         self.assertNotIn(b'>Apply now</a>',response.data)
 
     def test_saved_candidate_can_unsave_and_easy_apply(self):
-        with self.client.session_transaction() as session:session['candidate_id']='candidate-1'
+        with self.client.session_transaction() as session:session['candidate_id']='candidate-1'; session['user_id']='candidate-1'
         with patch('app.blueprints.jobs_bp.get_candidate_by_id',return_value={'id':'candidate-1'}),patch('app.blueprints.jobs_bp.get_application_by_candidate_and_job',return_value=None),patch('app.blueprints.jobs_bp.get_saved_job_by_candidate_and_job',return_value={'id':'saved-1'}):
             response=self.client.get('/jobs/job-1')
         self.assertIn(b'/job-1/easy-apply',response.data)

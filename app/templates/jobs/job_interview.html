@@ -1,4 +1,5 @@
-{% extends 'jobs/job_base.html' %}
+{% extends 'candidate/candidate_base.html' if session.get('candidate_id') else 'jobs/job_base.html' %}
+{% from 'shared/reader.html' import reader %}
 {% block page_title %}AI Interview{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/interview.css') }}">
@@ -63,7 +64,7 @@
                         <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
                             <div>
                                 <span class="job-tag mb-2"><i class="bi bi-chat-left-text"></i> Question</span>
-                                <h2 class="h4 fw-bold mb-0" id="questionHeader">Question 1</h2>
+                                <h2 class="h4 fw-bold mb-0" id="questionHeader">Question 1</h2>{{ reader('#questionBox', 'Read current question') }}
                             </div>
                             <div class="text-muted small">
                                 <span id="progressText">0 / 15 answered</span>
@@ -103,10 +104,10 @@
                                 <div class="card-body">
                                     <h3 class="h6 fw-bold mb-2">Feedback</h3>
                                     <div class="mb-2"><strong>Score:</strong> <span id="scoreValue">0</span></div>
-                                    <div id="feedbackText" aria-live="polite"></div>
+                                    <div id="feedbackText" aria-live="polite"></div>{{ reader('#feedbackText', 'Read feedback') }}
                                     <div class="suggested-answer mt-4">
                                         <h4 class="h6">Suggested strong answer</h4>
-                                        <pre id="expectedAnswer" class="answer-content"></pre>
+                                        <pre id="expectedAnswer" class="answer-content"></pre>{{ reader('#expectedAnswer', 'Read suggested answer') }}
                                         <p class="text-muted small">An example for learning; other approaches may also be valid.</p>
                                         <a class="small" href="{{ url_for('candidate_bp.candidate_profile') }}">View saved application feedback</a>
                                     </div>
@@ -195,6 +196,7 @@
         currentQuestion = payload.question;
         questionNumber = payload.question_number || (questionNumber + 1);
         questionLimit = payload.question_limit || questionLimit;
+        window.dispatchEvent(new Event('speech-content-changed'));
         questionBox.textContent = currentQuestion;
         const coding = payload.question_type === 'coding';
         document.getElementById('codingFields').classList.toggle('d-none', !coding);
